@@ -1,0 +1,758 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
+import {
+  computeRemainingMs,
+  formatCorrectAnswer,
+  generateSecureToken,
+  type HostSessionSnapshot,
+  type ModeSettings,
+  type Question,
+  type QuestionBank,
+  type ScoringProfile,
+  type SessionReport,
+} from "@quiz-platform/shared";
+import { AdManager } from "../../ads/adManager.js";
+import {
+  type HostEngineStateView,
+  HostGameEngine,
+} from "../../engine/hostGameEngine.js";
+import { HostPeerManager } from "../../network/hostPeerManager.js";
+import { SignalingClient, type SignalingStatus } from "../../network/signalingClient.js";
+import { type QuizDb, base64ToUint8 } from "../../storage/quizDb.js";
+import { ReportView } from "../shared/ReportView.js";
+
+export interface HostStageProps {
+  db: QuizDb;
+  banks: QuestionBank[];
+  profiles: ScoringProfile[];
+  modeSettingsList: ModeSettings<unknown>[];
+  selectedBankId: string | null;
+  selectedProfileId: string | null;
+  selectedModeId: string | null;
+  onSelectBank: (id: string) => void;
+  onSelectProfile: (id: string) => void;
+  onSelectMode: (id: string) => void;
+  initialForceRelay?: boolean;
+}
+
+const TILE_SHAPES = ["▲", "◆", "●", "■", "★", "⬟"];
+
+export function buildJoinInviteUrl(roomCode: string): string {
+  const base = import.meta.env.BASE_URL || "/";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  return `${window.location.origin}${normalizedBase}?room=${encodeURIComponent(roomCode)}`;
+}
+
+export function HostStage({
+  db,
+  banks,
+  profiles,
+  modeSettingsList,
+  selectedBankId,
+  selectedProfileId,
+  selectedModeId,
+  onSelectBank,
+  onSelectProfile,
+  onSelectMode,
+  initialForceRelay = false,
+}: HostStageProps) {
+  const [forceRelay, setForceRelay] = useState(initialForceRelay);
+  const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
+  const [roomError, setRoomError] = useState<string | null>(null);
+  const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
+  const [copied, setCopied] = useState(false);
+  const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [remainingMs, setRemainingMs] = useState(0);
+  const [showReport, setShowReport] = useState(false);
+  const [pastReports, setPastReports] = useState<SessionReport[]>([]);
+  const [selectedPastReport, setSelectedPastReport] = useState<SessionReport | null>(null);
+  const [recoverableSnapshot, setRecoverableSnapshot] = useState<HostSessionSnapshot | null>(null);
+  const [localAssetUrls, setLocalAssetUrls] = useState<Record<string, string>>({});
+
+  const signalingRef = useRef<SignalingClient | null>(null);
+  const peerManagerRef = useRef<HostPeerManager | null>(null);
+  const engineRef = useRef<HostGameEngine | null>(null);
+  const adManagerRef = useRef<AdManager>(new AdManager());
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void db.getLatestSnapshot().then((snap) => {
+      if (active && snap && snap.phase !== "PODIUM") {
+        setRecoverableSnapshot(snap);
+      }
+    });
+    void db.listReports().then((list) => {
+      if (active) setPastReports(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [db]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void engineRef.current?.checkDeadline();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (!engineState || engineState.phase !== "QUESTION_ACTIVE") {
+      setRemainingMs(0);
+      return;
+    }
+    const tick = () => {
+      setRemainingMs(computeRemainingMs(engineState.questionEndsAtMs, Date.now()));
+    };
+    tick();
+    const id = setInterval(tick, 150);
+    return () => clearInterval(id);
+  }, [engineState?.phase, engineState?.questionEndsAtMs]);
+
+  useEffect(() => {
+    if (engineState?.phase === "LOBBY" && bannerRef.current) {
+      void adManagerRef.current.renderBanner(bannerRef.current, "lobby-banner");
+    }
+    if (engineState?.phase === "QUESTION_INTRO") {
+      adManagerRef.current.dismissActiveInterstitial();
+    }
+  }, [engineState?.phase]);
+
+  useEffect(() => {
+    if (!engineState?.roomCode || !qrCanvasRef.current) {
+      return;
+    }
+    const url = buildJoinInviteUrl(engineState.roomCode);
+    void QRCode.toCanvas(qrCanvasRef.current, url, { width: 170, margin: 1 }).catch(() => {
+      // ignore QR render errors in headless tests without canvas
+    });
+  }, [engineState?.roomCode, engineState?.phase]);
+
+  useEffect(() => {
+    const q = engineState?.currentQuestion;
+    if (!q?.image || !("assetId" in q.image) || !q.image.assetId) return;
+    const assetId = q.image.assetId;
+    if (localAssetUrls[assetId]) return;
+
+    let cancelled = false;
+    void db.getAsset(assetId).then((record) => {
+      if (!record || cancelled) return;
+      const bytes = base64ToUint8(record.dataBase64);
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: record.mimeType });
+      const blobUrl = URL.createObjectURL(blob);
+      setLocalAssetUrls((prev) => ({ ...prev, [assetId]: blobUrl }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, engineState?.currentQuestion, localAssetUrls]);
+
+  useEffect(() => {
+    return () => {
+      engineRef.current?.dispose();
+      peerManagerRef.current?.dispose();
+      signalingRef.current?.close();
+    };
+  }, []);
+
+  const cleanupSession = () => {
+    engineRef.current?.dispose();
+    engineRef.current = null;
+    peerManagerRef.current?.dispose();
+    peerManagerRef.current = null;
+    signalingRef.current?.close();
+    signalingRef.current = null;
+    setEngineState(null);
+    setShowReport(false);
+  };
+
+  const attachEngineSession = (
+    signaling: SignalingClient,
+    peerManager: HostPeerManager,
+    engine: HostGameEngine
+  ) => {
+    signalingRef.current = signaling;
+    peerManagerRef.current = peerManager;
+    engineRef.current = engine;
+    engine.onStateChange((view) => {
+      setEngineState(view);
+      if (view.phase === "PODIUM") {
+        void db.listReports().then(setPastReports);
+      }
+    });
+  };
+
+  const handleLaunchRoom = async () => {
+    setRoomError(null);
+    const bank = banks.find((b) => b.id === selectedBankId) ?? banks[0];
+    const profile = profiles.find((p) => p.id === selectedProfileId) ?? profiles[0];
+    const mode = modeSettingsList.find((m) => m.id === selectedModeId) ?? modeSettingsList[0];
+
+    if (!bank || bank.questions.length === 0) {
+      setRoomError("Create or select a valid Question Sheet with at least 1 question first.");
+      return;
+    }
+    if (!profile || !mode) {
+      setRoomError("Scoring Profile and Mode Settings are required.");
+      return;
+    }
+
+    cleanupSession();
+    const hostToken = generateSecureToken();
+    const signaling = new SignalingClient();
+    signaling.onStatusChange(setSignalingStatus);
+    signaling.connect();
+
+    const unsub = signaling.onMessage((msg) => {
+      if (msg.type === "ROOM_CREATED") {
+        unsub();
+        const peerManager = new HostPeerManager({
+          signaling,
+          roomCode: msg.roomCode,
+          forceRelay,
+        });
+        const engine = new HostGameEngine({
+          db,
+          transport: peerManager,
+          bank,
+          scoringProfile: profile,
+          modeSettings: mode,
+          roomCode: msg.roomCode,
+          hostToken,
+        });
+        attachEngineSession(signaling, peerManager, engine);
+      } else if (msg.type === "ROOM_ERROR") {
+        setRoomError(`${msg.code}: ${msg.message}`);
+      }
+    });
+
+    signaling.onOpen(() => {
+      if (!engineRef.current) {
+        signaling.send({ type: "CREATE_ROOM", hostToken });
+      } else {
+        // Signaling restarted or dropped: attempt reclaim, or recreate same room code if free
+        const current = engineRef.current.getStateView();
+        signaling.send({
+          type: "RECLAIM_ROOM",
+          roomCode: current.roomCode,
+          hostToken,
+        });
+      }
+    });
+  };
+
+  const handleResumeSnapshot = async () => {
+    if (!recoverableSnapshot) return;
+    setRoomError(null);
+    cleanupSession();
+
+    const snap = recoverableSnapshot;
+    const signaling = new SignalingClient();
+    signaling.onStatusChange(setSignalingStatus);
+    signaling.connect();
+
+    const peerManager = new HostPeerManager({
+      signaling,
+      roomCode: snap.roomCode,
+      forceRelay,
+    });
+    peerManager.seedKnownTokens(snap.playerTokens);
+
+    const engine = await HostGameEngine.restoreFromSnapshot(snap, db, peerManager);
+    attachEngineSession(signaling, peerManager, engine);
+    setRecoverableSnapshot(null);
+
+    signaling.onMessage((msg) => {
+      if (msg.type === "ROOM_ERROR" && msg.code === "ROOM_NOT_FOUND") {
+        // Signaling server restarted; recreate room with same code if free
+        signaling.send({
+          type: "CREATE_ROOM",
+          hostToken: snap.hostToken,
+          preferredRoomCode: snap.roomCode,
+        });
+      } else if (msg.type === "ROOM_ERROR") {
+        setRoomError(`${msg.code}: ${msg.message}`);
+      } else if (msg.type === "ROOM_CREATED") {
+        peerManager.setRoomCode(msg.roomCode);
+      }
+    });
+
+    signaling.onOpen(() => {
+      signaling.send({
+        type: "RECLAIM_ROOM",
+        roomCode: snap.roomCode,
+        hostToken: snap.hostToken,
+      });
+    });
+  };
+
+  const inviteUrl = useMemo(
+    () => (engineState?.roomCode ? buildJoinInviteUrl(engineState.roomCode) : ""),
+    [engineState?.roomCode]
+  );
+
+  const handleCopyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const resolveImageSrc = (q: Question | null): string | null => {
+    if (!q?.image) return null;
+    if ("url" in q.image && q.image.url) return q.image.url;
+    if ("assetId" in q.image && q.image.assetId) {
+      return localAssetUrls[q.image.assetId] ?? null;
+    }
+    return null;
+  };
+
+  if (selectedPastReport) {
+    return (
+      <ReportView
+        report={selectedPastReport}
+        viewerRole="host"
+        onClose={() => setSelectedPastReport(null)}
+      />
+    );
+  }
+
+  if (showReport && engineState?.lastReport) {
+    return (
+      <ReportView
+        report={engineState.lastReport}
+        viewerRole="host"
+        onClose={() => setShowReport(false)}
+      />
+    );
+  }
+
+  if (!engineState) {
+    return (
+      <div>
+        <div className="banner-warn">
+          <strong>Host Checklist:</strong> Run quizzes from a computer on a stable upload connection and keep this browser tab visible while hosting.
+        </div>
+
+        {roomError && (
+          <div className="banner-error" role="alert">
+            {roomError}
+          </div>
+        )}
+
+        {recoverableSnapshot && (
+          <div className="card">
+            <div className="row-between">
+              <div>
+                <h3 style={{ margin: 0 }}>Resume Interrupted Session?</h3>
+                <p style={{ margin: "4px 0 0", color: "var(--text-muted)" }}>
+                  Room <strong>{recoverableSnapshot.roomCode}</strong> ({recoverableSnapshot.bank.title}) was in phase{" "}
+                  <strong>{recoverableSnapshot.phase}</strong>.
+                </p>
+              </div>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    void db.deleteSnapshot(recoverableSnapshot.sessionId);
+                    setRecoverableSnapshot(null);
+                  }}
+                >
+                  Discard
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => void handleResumeSnapshot()}>
+                  Resume Room {recoverableSnapshot.roomCode}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Launch a Live Quiz Room</h2>
+          <div className="row">
+            <div className="field" style={{ flex: "1 1 220px" }}>
+              <label htmlFor="launch-bank">Question Sheet</label>
+              <select
+                id="launch-bank"
+                value={selectedBankId ?? banks[0]?.id ?? ""}
+                onChange={(e) => onSelectBank(e.target.value)}
+              >
+                {banks.length === 0 && <option value="">No saved sheets</option>}
+                {banks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title} ({b.questions.length} Qs)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ flex: "1 1 200px" }}>
+              <label htmlFor="launch-scoring">Scoring Profile</label>
+              <select
+                id="launch-scoring"
+                value={selectedProfileId ?? profiles[0]?.id ?? ""}
+                onChange={(e) => onSelectProfile(e.target.value)}
+              >
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ flex: "1 1 200px" }}>
+              <label htmlFor="launch-mode">Mode Settings</label>
+              <select
+                id="launch-mode"
+                value={selectedModeId ?? modeSettingsList[0]?.id ?? ""}
+                onChange={(e) => onSelectMode(e.target.value)}
+              >
+                {modeSettingsList.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.timeLimitSec}s)
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <label className="row" style={{ marginBottom: 14 }}>
+            <input
+              type="checkbox"
+              checked={forceRelay}
+              onChange={(e) => setForceRelay(e.target.checked)}
+            />
+            Force TURN relay (<code>iceTransportPolicy: "relay"</code>)
+          </label>
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={banks.length === 0}
+            onClick={() => void handleLaunchRoom()}
+          >
+            Create Room & Open Lobby
+          </button>
+        </div>
+
+        {pastReports.length > 0 && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Saved Session Reports (Local)</h3>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Quiz</th>
+                    <th>Contestants</th>
+                    <th>Finished</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pastReports.map((rep) => (
+                    <tr key={rep.sessionId}>
+                      <td>{rep.bankTitle}</td>
+                      <td>{rep.contestants.length}</td>
+                      <td>{new Date(rep.finishedAtMs).toLocaleString()}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setSelectedPastReport(rep)}
+                        >
+                          View Report
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const currentQ = engineState.currentQuestion;
+  const imgSrc = resolveImageSrc(currentQ);
+
+  return (
+    <div>
+      <div className="banner-warn">
+        Keep this host tab visible. Signaling: <strong>{signalingStatus}</strong> • Connected players:{" "}
+        <strong>{engineState.connectedCount}</strong> / {engineState.players.length}
+      </div>
+
+      {roomError && <div className="banner-error">{roomError}</div>}
+
+      {engineState.phase === "LOBBY" && (
+        <div className="card">
+          <div className="row-between" style={{ alignItems: "flex-start" }}>
+            <div>
+              <p style={{ margin: "0 0 6px", color: "var(--text-muted)", fontWeight: 700 }}>
+                JOIN WITH CODE OR LINK
+              </p>
+              <div className="room-code-display">{engineState.roomCode}</div>
+              <div className="row" style={{ marginTop: 12 }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleCopyInvite()}>
+                  {copied ? "Copied Invite Link!" : "Copy Invite Link"}
+                </button>
+                <button type="button" className="btn btn-danger btn-sm" onClick={cleanupSession}>
+                  Close Room
+                </button>
+              </div>
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <canvas
+                ref={qrCanvasRef}
+                aria-label={`QR code for room ${engineState.roomCode}`}
+                width={170}
+                height={170}
+              />
+              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Scan to join</div>
+            </div>
+          </div>
+
+          <div ref={bannerRef} />
+
+          <h3 style={{ marginTop: 18 }}>Players in Lobby ({engineState.players.length})</h3>
+          {engineState.players.length === 0 ? (
+            <p style={{ color: "var(--text-muted)" }}>Waiting for players to join...</p>
+          ) : (
+            <div className="row" style={{ marginBottom: 16 }}>
+              {engineState.players.map((p) => (
+                <span key={p.playerId} className={`pill ${p.connected ? "ok" : "bad"}`}>
+                  {p.nickname} {!p.connected ? "(offline)" : ""}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={engineState.totalQuestions === 0}
+            onClick={() => void engineRef.current?.startGame()}
+          >
+            Start Quiz ({engineState.totalQuestions} Questions)
+          </button>
+        </div>
+      )}
+
+      {engineState.phase === "QUESTION_INTRO" && currentQ && (
+        <div className="card" style={{ textAlign: "center" }}>
+          <span className="pill">
+            Question {engineState.questionIndex + 1} of {engineState.totalQuestions}
+          </span>
+          <h2 style={{ fontSize: "1.8rem", margin: "14px 0" }}>{currentQ.prompt}</h2>
+          <p style={{ color: "var(--text-muted)" }}>Get ready! Preparing options and images...</p>
+        </div>
+      )}
+
+      {engineState.phase === "QUESTION_ACTIVE" && currentQ && (
+        <div className="card">
+          <div className="row-between">
+            <span className="pill">
+              Question {engineState.questionIndex + 1} / {engineState.totalQuestions}
+            </span>
+            <div className="row">
+              <strong>
+                Answers: {engineState.answeredCount} / {engineState.connectedCount}
+              </strong>
+              <span className="pill">{Math.ceil(remainingMs / 1000)}s</span>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => void engineRef.current?.endQuestionEarly()}
+              >
+                End Question
+              </button>
+            </div>
+          </div>
+
+          <div className="timer-bar-wrap">
+            <div
+              className="timer-bar-fill"
+              style={{
+                width: `${
+                  engineState.questionEndsAtMs && engineState.questionStartedAtMs
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          (remainingMs /
+                            Math.max(1, engineState.questionEndsAtMs - engineState.questionStartedAtMs)) *
+                            100
+                        )
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+
+          <h2 style={{ marginTop: 0 }}>{currentQ.prompt}</h2>
+          {imgSrc && (
+            <img
+              className="question-image"
+              src={imgSrc}
+              alt={currentQ.imageAlt ?? "Question visual"}
+            />
+          )}
+
+          {(currentQ.type === "MULTIPLE_CHOICE" || currentQ.type === "IMAGE_BASED") && (
+            <div className="answer-grid">
+              {currentQ.options.map((opt, idx) => (
+                <div key={opt.id} className={`answer-tile tile-${idx % 6}`}>
+                  <span className="tile-shape">{TILE_SHAPES[idx % 6]}</span>
+                  <span>{opt.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {currentQ.type === "TRUE_FALSE" && (
+            <div className="answer-grid">
+              <div className="answer-tile tile-1">
+                <span className="tile-shape">◆</span>
+                <span>{currentQ.trueLabel}</span>
+              </div>
+              <div className="answer-tile tile-0">
+                <span className="tile-shape">▲</span>
+                <span>{currentQ.falseLabel}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {engineState.phase === "QUESTION_REVEAL" && currentQ && engineState.currentReveal && (
+        <div className="card">
+          <div className="row-between">
+            <span className="pill">Question Reveal</span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                void adManagerRef.current.showInterstitial("round-interstitial");
+                void engineRef.current?.showLeaderboard();
+              }}
+            >
+              Show Leaderboard
+            </button>
+          </div>
+
+          <h2>{currentQ.prompt}</h2>
+          <div className="banner-info">
+            <strong>Correct Answer:</strong> {formatCorrectAnswer(currentQ)}
+            {currentQ.explanation ? ` — ${currentQ.explanation}` : ""}
+          </div>
+          <p>
+            <strong>{engineState.currentReveal.correctCount}</strong> of{" "}
+            <strong>{engineState.currentReveal.totalResponses}</strong> response(s) correct.
+          </p>
+        </div>
+      )}
+
+      {engineState.phase === "LEADERBOARD" && (
+        <div className="card">
+          <div className="row-between" style={{ marginBottom: 12 }}>
+            <h2 style={{ margin: 0 }}>Standings</h2>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void engineRef.current?.nextQuestion()}
+            >
+              {engineState.questionIndex + 1 < engineState.totalQuestions
+                ? "Next Question"
+                : "Show Final Podium"}
+            </button>
+          </div>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Player</th>
+                  <th>Score</th>
+                  <th>Correct</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {engineState.leaderboard.slice(0, 10).map((entry) => (
+                  <tr key={entry.playerId}>
+                    <td>#{entry.rank}</td>
+                    <td>{entry.nickname}</td>
+                    <td>
+                      <strong>{entry.score}</strong>
+                    </td>
+                    <td>{entry.correctCount}</td>
+                    <td>{entry.connected ? "Online" : "Disconnected"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {engineState.phase === "PODIUM" && (
+        <div className="card">
+          <div className="row-between">
+            <h2 style={{ margin: 0 }}>Final Podium</h2>
+            <div className="row">
+              {engineState.lastReport && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowReport(true)}
+                >
+                  Detailed Report
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void engineRef.current?.playAgain()}
+              >
+                Play Again
+              </button>
+            </div>
+          </div>
+
+          <div className="podium-grid">
+            {engineState.leaderboard.slice(0, 3).map((entry) => (
+              <div key={entry.playerId} className={`podium-card rank-${entry.rank}`}>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900 }}>#{entry.rank}</div>
+                <div style={{ fontSize: "1.15rem", fontWeight: 800, margin: "6px 0" }}>
+                  {entry.nickname}
+                </div>
+                <div className="pill">{entry.score} pts</div>
+              </div>
+            ))}
+          </div>
+
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={engineState.shareFullReport}
+              onChange={(e) => engineRef.current?.setShareFullReport(e.target.checked)}
+            />
+            Share full report with all players (off by default; players otherwise see only their own rows)
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   SCHEMA_VERSION,
@@ -16,6 +16,7 @@ describe("Host Editors (Step 5.1)", () => {
   const dbs: QuizDb[] = [];
 
   afterEach(async () => {
+    cleanup();
     while (dbs.length > 0) {
       const db = dbs.pop();
       if (db) await db.close();

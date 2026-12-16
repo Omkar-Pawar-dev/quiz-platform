@@ -28,10 +28,10 @@ todos:
     status: pending
   - id: security-guards
     content: Runtime validators, XSS-safe UI, token compare, CORS/CSP, upload/CSV/DoS tests; no SQL (in-memory + IndexedDB only)
-    status: pending
+    status: completed
   - id: load-done
     content: Step 5.5 load script/metrics; GitHub Pages + Render config (render.yaml, Actions); deploy when secrets exist; DoD report
-    status: pending
+    status: in_progress
 isProject: false
 ---
 

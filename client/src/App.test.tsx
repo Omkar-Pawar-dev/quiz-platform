@@ -1,0 +1,55 @@
+import "fake-indexeddb/auto";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { SHARED_WORKSPACE_READY } from "@quiz-platform/shared";
+import { App } from "./App.js";
+import { QuizDb } from "./storage/quizDb.js";
+
+describe("App routing and stages", () => {
+  const dbs: QuizDb[] = [];
+
+  afterEach(async () => {
+    cleanup();
+    window.history.replaceState({}, "", "/");
+    while (dbs.length > 0) {
+      const db = dbs.pop();
+      if (db) await db.close();
+    }
+  });
+
+  it("resolves @quiz-platform/shared and routes between landing, host studio, and player join", async () => {
+    expect(SHARED_WORKSPACE_READY).toBe(true);
+    const db = new QuizDb(`app-test-${Math.random().toString(36).slice(2)}`);
+    dbs.push(db);
+
+    render(<App dbOverride={db} />);
+    expect(screen.getByText("Run Live Quizzes Anywhere")).toBeTruthy();
+
+    // Navigate to Host Studio
+    fireEvent.click(screen.getByText("Open Host Studio"));
+    await waitFor(() => {
+      expect(screen.getByText("Launch a Live Quiz Room")).toBeTruthy();
+      expect(screen.getByText("Questions (0)")).toBeTruthy();
+    });
+
+    // Switch across the three separate editors
+    fireEvent.click(screen.getByText("Points"));
+    expect(screen.getByText("Points & Scoring Editor")).toBeTruthy();
+    fireEvent.click(screen.getByText("Mode & Time"));
+    expect(screen.getByText("Mode & Timing Editor")).toBeTruthy();
+
+    // Navigate to Player Join
+    fireEvent.click(screen.getByText("Join with Code"));
+    expect(screen.getByText("Join a Live Quiz")).toBeTruthy();
+  });
+
+  it("loads player join screen directly from ?room=ABCDEF query param", () => {
+    window.history.replaceState({}, "", "/?room=ABCDEF");
+    const db = new QuizDb(`app-room-test-${Math.random().toString(36).slice(2)}`);
+    dbs.push(db);
+
+    render(<App dbOverride={db} />);
+    const roomInput = screen.getByLabelText("Room Code") as HTMLInputElement;
+    expect(roomInput.value).toBe("ABCDEF");
+  });
+});

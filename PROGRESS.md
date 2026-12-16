@@ -23,9 +23,9 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 4.3 | `client/src/ads/adManager.ts` | passed | committed |
 | 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | passed | committed |
 | 5.2 | `ReportView.tsx` | passed | committed |
-| 5.3 | `HostStage.tsx` | in_progress | - |
-| 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | pending | - |
-| 5.5 | Load test (`tests/load/`), metrics, final DoD report | pending | - |
+| 5.3 | `HostStage.tsx` | passed | committed |
+| 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | passed | committed |
+| 5.5 | Load test (`tests/load/`), metrics, final DoD report | in_progress | - |
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
@@ -121,3 +121,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/ui/shared/ReportView.tsx`, `client/src/ui/shared/ReportView.test.tsx`
 - **Exports:** `ReportView`
 - **Verification:** `npm run typecheck` and `npm test` passed (`ReportView.test.tsx` verified rendering all contestants including disconnected players and nickname filtering).
+
+### Steps 5.3–5.4 Details (Passed)
+- **Files:** `client/src/ui/host/HostStage.tsx`, `client/src/ui/player/PlayerStage.tsx`, `client/src/ui/player/PlayerStage.test.tsx`, `client/index.html`, `client/src/main.tsx`, `client/src/App.tsx`, `client/src/App.test.tsx`, `DECISIONS.md`
+- **Exports:** `HostStage`, `buildJoinInviteUrl`, `PlayerStage`, `App`
+- **Verification:** `npm run typecheck`, `npm test` (22 `shared` + 6 `signaling-server` + 20 `client` = 48 tests), and `npm run build` all passed.
