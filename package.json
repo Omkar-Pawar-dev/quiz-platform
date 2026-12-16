@@ -14,7 +14,8 @@
     "dev:client": "npm run dev -w @quiz-platform/client",
     "build": "npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server && npm run build -w @quiz-platform/client",
     "typecheck": "npm run build -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/signaling-server && npm run typecheck -w @quiz-platform/client",
-    "test": "npm run build -w @quiz-platform/shared && npm run test -w @quiz-platform/shared && npm run test -w @quiz-platform/signaling-server && npm run test -w @quiz-platform/client"
+    "test": "npm run build -w @quiz-platform/shared && npm run test -w @quiz-platform/shared && npm run test -w @quiz-platform/signaling-server && npm run test -w @quiz-platform/client",
+    "test:load": "npm run build -w @quiz-platform/shared && tsx tests/load/load250.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

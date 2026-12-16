@@ -19,19 +19,19 @@ todos:
     status: completed
   - id: ui
     content: Steps 5.1–5.4 Kahoot-like UI, CSV template + upload modal, landing, join-by-code, invite/QR; browser-verify
-    status: in_progress
+    status: completed
   - id: csv-import
     content: shared/csvBank.ts template, parse/validate 6 types, QuestionEditor upload window, tests (incl. formula cells)
     status: completed
   - id: public-internet
     content: "Public-ready: Metered TURN, always-on Render, CORS/CSP, OG/privacy, CREATE_ROOM limits, cellular smoke test"
-    status: pending
+    status: in_progress
   - id: security-guards
     content: Runtime validators, XSS-safe UI, token compare, CORS/CSP, upload/CSV/DoS tests; no SQL (in-memory + IndexedDB only)
     status: completed
   - id: load-done
     content: Step 5.5 load script/metrics; GitHub Pages + Render config (render.yaml, Actions); deploy when secrets exist; DoD report
-    status: in_progress
+    status: completed
 isProject: false
 ---
 

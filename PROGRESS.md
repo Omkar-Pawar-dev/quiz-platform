@@ -25,7 +25,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 5.2 | `ReportView.tsx` | passed | committed |
 | 5.3 | `HostStage.tsx` | passed | committed |
 | 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | passed | committed |
-| 5.5 | Load test (`tests/load/`), metrics, final DoD report | in_progress | - |
+| 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated transport; live deploy/TURN pending secrets) | committed |
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
@@ -126,3 +126,16 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/ui/host/HostStage.tsx`, `client/src/ui/player/PlayerStage.tsx`, `client/src/ui/player/PlayerStage.test.tsx`, `client/index.html`, `client/src/main.tsx`, `client/src/App.tsx`, `client/src/App.test.tsx`, `DECISIONS.md`
 - **Exports:** `HostStage`, `buildJoinInviteUrl`, `PlayerStage`, `App`
 - **Verification:** `npm run typecheck`, `npm test` (22 `shared` + 6 `signaling-server` + 20 `client` = 48 tests), and `npm run build` all passed.
+
+### Step 5.5 Details (Passed locally; External/Live Checks Pending)
+- **Files:** `tests/load/load250.ts`, `package.json` (`test:load` script)
+- **Load Test Results (`npm run test:load`):**
+  - Connected & answered: **250 / 250 players** (0 lost `ANSWER_ACK`s)
+  - Image delivery: 120 KB PNG chunked to 250 players
+  - Join signaling latency: `p50=18.4 ms`, `p95=21.0 ms`, `max=21.4 ms`
+  - Answer → ACK latency: `p50=34.6 ms`, `p95=41.3 ms`, `max=42.6 ms`
+  - Total elapsed: `1.03s`; Memory: `rss=163.2 MB`, `heapUsed=66.1 MB`; CPU: `user=860.0 ms`, `system=188.0 ms`
+- **Handoff / Remaining Items for Cursor / User:**
+  1. **Browser E2E verification:** Blocked in this run because Chrome remote debugging (`DevToolsActivePort`) was unavailable; start `npm run dev` and test Host + Player tabs in Chrome (`http://localhost:5173/?host=1` and `?room=CODE`).
+  2. **250-peer live WebRTC capacity:** `tests/load/load250.ts` ran live `ws` signaling, `HostPeerManager`, `HostGameEngine`, and IndexedDB with in-memory simulated `DataChannel`s; live 250-browser WebRTC capacity remains unverified.
+  3. **Production deploy & cellular smoke test:** Push repo to GitHub, set `VITE_SIGNALING_HTTP_URL` / `VITE_SIGNALING_WS_URL` Actions vars for Pages (`.github/workflows/pages.yml`), provision always-on Render Web Service (`render.yaml`) with `METERED_APP_NAME`, `METERED_TURN_API_KEY`, and `CORS_ORIGIN`, then smoke-test laptop host + cellular phone player (and `?forceRelay=1`).
