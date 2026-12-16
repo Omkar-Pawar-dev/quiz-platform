@@ -293,7 +293,7 @@ export interface HostSessionSnapshot {
   hostToken: string;
   bank: QuestionBank;
   scoringProfile: ScoringProfile;
-  modeSettings: ModeSettings;
+  modeSettings: ModeSettings<unknown>;
   assetIds: string[];
   orderingShuffles: Record<string, string[]>;
   phase: GamePhase;

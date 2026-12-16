@@ -18,8 +18,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 3.1 | `client/src/network/signalingClient.ts` | passed | committed |
 | 3.2 | `client/src/network/hostPeerManager.ts` | passed | committed |
 | 3.3 | `client/src/network/playerPeerClient.ts` | passed | committed |
-| 4.1 | `client/src/engine/hostGameEngine.ts` | in_progress | - |
-| 4.2 | `client/src/engine/playerStateStore.ts` | pending | - |
+| 4.1 | `client/src/engine/hostGameEngine.ts` | passed | committed |
+| 4.2 | `client/src/engine/playerStateStore.ts` | in_progress | - |
 | 4.3 | `client/src/ads/adManager.ts` | pending | - |
 | 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | pending | - |
 | 5.2 | `ReportView.tsx` | pending | - |
@@ -96,3 +96,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/network/playerPeerClient.ts`, `client/src/network/playerPeerClient.test.ts`
 - **Exports:** `PlayerPeerClient`, `PlayerConnectionStatus`, `DATA_CHANNEL_LABEL`
 - **Verification:** `npm run typecheck` and `npm test` passed (`playerPeerClient.test.ts` verified pre-offer ICE buffering, `PLAYER_HELLO`, `PONG` clock offset estimation, and automatic `JOIN_ROOM` reconnect).
+
+### Step 4.1 Details (Passed)
+- **Files:** `shared/types.ts`, `client/src/engine/hostGameEngine.ts`, `client/src/engine/hostGameEngine.test.ts`
+- **Exports:** `HostGameEngine`, `HostEngineStateView`, `HostEngineTransport`
+- **Verification:** `npm run typecheck` and `npm test` passed (`hostGameEngine.test.ts` verified full state machine, per-answer persistence before ACK, duplicate rejection, mid-question snapshot recovery preserving deadline, classic early end, report saving, and Play Again reset).

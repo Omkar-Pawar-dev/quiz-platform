@@ -1,0 +1,1041 @@
+import {
+  type AnswerPayload,
+  type DataChannelMessage,
+  type GamePhase,
+  type GradedQuestionOutcome,
+  type HostSessionSnapshot,
+  type LeaderboardEntry,
+  type ModeSettings,
+  type PlayerRecord,
+  type PublicQuestion,
+  type Question,
+  type QuestionBank,
+  type QuestionReveal,
+  type RoundState,
+  type ScoringProfile,
+  type SessionReport,
+  type SubmissionRecord,
+  buildLeaderboardSync,
+  buildPlayerScopedReport,
+  buildQuestionReveal,
+  buildSessionReport,
+  computeQuestionEndsAtMs,
+  generateSecureToken,
+  getQuizMode,
+  rankLeaderboard,
+  resolveQuestionScoring,
+  shuffleOrderingItems,
+  toPublicQuestion,
+} from "@quiz-platform/shared";
+import type { HostPeerManager } from "../network/hostPeerManager.js";
+import type { QuizDb } from "../storage/quizDb.js";
+
+const ASSET_CHUNK_SIZE = 16 * 1024;
+const INTRO_IMAGE_WAIT_MAX_MS = 15_000;
+const INTRO_IMAGE_READY_RATIO = 0.9;
+
+export interface HostEngineTransport {
+  onPeerOpen(handler: (playerId: string, nickname: string) => void): () => void;
+  onPeerDisconnected(handler: (playerId: string) => void): () => void;
+  onDataMessage(handler: (playerId: string, msg: DataChannelMessage) => void): () => void;
+  sendToPeer(playerId: string, msg: DataChannelMessage): boolean;
+  broadcastBatched(
+    playerIds: string[],
+    buildMessage: (playerId: string) => DataChannelMessage | null,
+    batchSize?: number
+  ): Promise<void>;
+  getOpenPeerIds(): string[];
+}
+
+export interface HostGameEngineOptions {
+  db: QuizDb;
+  transport: HostPeerManager | HostEngineTransport;
+  bank: QuestionBank;
+  scoringProfile: ScoringProfile;
+  modeSettings: ModeSettings<unknown>;
+  roomCode: string;
+  hostToken: string;
+  sessionId?: string;
+  shareFullReport?: boolean;
+  nowFn?: () => number;
+}
+
+export interface HostEngineStateView {
+  sessionId: string;
+  roomCode: string;
+  phase: GamePhase;
+  questionIndex: number;
+  totalQuestions: number;
+  questionStartedAtMs: number | null;
+  questionEndsAtMs: number | null;
+  currentQuestion: Question | null;
+  currentPublicQuestion: PublicQuestion | null;
+  currentReveal: QuestionReveal | null;
+  leaderboard: LeaderboardEntry[];
+  players: PlayerRecord[];
+  answeredCount: number;
+  connectedCount: number;
+  lastReport: SessionReport | null;
+  shareFullReport: boolean;
+}
+
+function cloneFrozen<T>(val: T): T {
+  return JSON.parse(JSON.stringify(val)) as T;
+}
+
+export class HostGameEngine {
+  private readonly db: QuizDb;
+  private readonly transport: HostEngineTransport;
+  private readonly nowFn: () => number;
+
+  private sessionId: string;
+  private roomCode: string;
+  private hostToken: string;
+  private bank: QuestionBank;
+  private scoringProfile: ScoringProfile;
+  private modeSettings: ModeSettings<unknown>;
+  private orderingShuffles: Record<string, string[]> = {};
+  private phase: GamePhase = "LOBBY";
+  private questionIndex = 0;
+  private introStartedAtMs: number | null = null;
+  private questionStartedAtMs: number | null = null;
+  private questionEndsAtMs: number | null = null;
+  private players: Record<string, PlayerRecord> = {};
+  private playerTokens: Record<string, string> = {};
+  private answersByQuestionId: Record<string, Record<string, SubmissionRecord>> = {};
+  private gradedQuestionIds = new Set<string>();
+  private revealsByQuestionId: Record<string, QuestionReveal> = {};
+  private assetReadyByAssetId: Record<string, Set<string>> = {};
+  private createdAtMs: number;
+  private updatedAtMs: number;
+  private shareFullReport: boolean;
+  private lastReport: SessionReport | null = null;
+
+  private introTimer: ReturnType<typeof setTimeout> | null = null;
+  private introImageWaitTimer: ReturnType<typeof setTimeout> | null = null;
+  private introMinElapsed = false;
+  private roundTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
+
+  private readonly stateListeners = new Set<(view: HostEngineStateView) => void>();
+  private readonly unsubs: Array<() => void> = [];
+
+  public constructor(options: HostGameEngineOptions) {
+    this.db = options.db;
+    this.transport = options.transport;
+    this.nowFn = options.nowFn ?? Date.now;
+    this.sessionId = options.sessionId ?? `sess_${generateSecureToken(16).slice(0, 12)}`;
+    this.roomCode = options.roomCode;
+    this.hostToken = options.hostToken;
+    this.bank = cloneFrozen(options.bank);
+    this.scoringProfile = cloneFrozen(options.scoringProfile);
+    this.modeSettings = cloneFrozen(options.modeSettings);
+    this.shareFullReport = options.shareFullReport ?? false;
+    const now = this.nowFn();
+    this.createdAtMs = now;
+    this.updatedAtMs = now;
+
+    this.bindTransport();
+  }
+
+  public static async restoreFromSnapshot(
+    snapshot: HostSessionSnapshot,
+    db: QuizDb,
+    transport: HostPeerManager | HostEngineTransport,
+    nowFn: () => number = Date.now
+  ): Promise<HostGameEngine> {
+    const engine = new HostGameEngine({
+      db,
+      transport,
+      bank: snapshot.bank,
+      scoringProfile: snapshot.scoringProfile,
+      modeSettings: snapshot.modeSettings,
+      roomCode: snapshot.roomCode,
+      hostToken: snapshot.hostToken,
+      sessionId: snapshot.sessionId,
+      nowFn,
+    });
+    engine.orderingShuffles = cloneFrozen(snapshot.orderingShuffles);
+    engine.phase = snapshot.phase;
+    engine.questionIndex = snapshot.questionIndex;
+    engine.introStartedAtMs = snapshot.introStartedAtMs;
+    engine.questionStartedAtMs = snapshot.questionStartedAtMs;
+    engine.questionEndsAtMs = snapshot.questionEndsAtMs;
+    engine.players = cloneFrozen(snapshot.players);
+    engine.playerTokens = cloneFrozen(snapshot.playerTokens);
+    engine.answersByQuestionId = cloneFrozen(snapshot.answersByQuestionId);
+    engine.gradedQuestionIds = new Set(snapshot.gradedQuestionIds);
+    engine.createdAtMs = snapshot.createdAtMs;
+    engine.updatedAtMs = snapshot.updatedAtMs;
+
+    // Reconstruct reveals for already-graded questions from stored outcomes
+    for (const q of engine.bank.questions) {
+      if (engine.gradedQuestionIds.has(q.id)) {
+        const outcomes = Object.values(engine.players)
+          .map((p) => p.outcomes[q.id])
+          .filter((o): o is GradedQuestionOutcome => Boolean(o));
+        engine.revealsByQuestionId[q.id] = buildQuestionReveal(q, outcomes);
+      }
+    }
+
+    // Resume timers or settle expired round
+    if (engine.phase === "QUESTION_ACTIVE" && engine.questionEndsAtMs !== null) {
+      const hardDeadline = engine.questionEndsAtMs + engine.modeSettings.lateGraceMs;
+      const now = engine.nowFn();
+      if (now >= hardDeadline) {
+        await engine.finishActiveQuestion();
+      } else {
+        engine.armRoundTimer(hardDeadline - now);
+      }
+    } else if (engine.phase === "QUESTION_INTRO") {
+      engine.beginQuestionIntroTimers();
+    }
+
+    return engine;
+  }
+
+  private bindTransport(): void {
+    this.unsubs.push(
+      this.transport.onPeerOpen((playerId, nickname) => {
+        this.handlePeerOpen(playerId, nickname);
+      }),
+      this.transport.onPeerDisconnected((playerId) => {
+        this.handlePeerDisconnected(playerId);
+      }),
+      this.transport.onDataMessage((playerId, msg) => {
+        void this.handleDataMessage(playerId, msg);
+      })
+    );
+  }
+
+  public onStateChange(listener: (view: HostEngineStateView) => void): () => void {
+    this.stateListeners.add(listener);
+    listener(this.getStateView());
+    return () => this.stateListeners.delete(listener);
+  }
+
+  private emitState(): void {
+    const view = this.getStateView();
+    for (const listener of this.stateListeners) {
+      listener(view);
+    }
+  }
+
+  public getStateView(): HostEngineStateView {
+    const currentQ = this.bank.questions[this.questionIndex] ?? null;
+    const playerList = Object.values(this.players);
+    const submissions = currentQ ? this.answersByQuestionId[currentQ.id] ?? {} : {};
+    return {
+      sessionId: this.sessionId,
+      roomCode: this.roomCode,
+      phase: this.phase,
+      questionIndex: this.questionIndex,
+      totalQuestions: this.bank.questions.length,
+      questionStartedAtMs: this.questionStartedAtMs,
+      questionEndsAtMs: this.questionEndsAtMs,
+      currentQuestion: currentQ,
+      currentPublicQuestion: currentQ ? this.buildPublicQuestionFor(currentQ) : null,
+      currentReveal: currentQ ? this.revealsByQuestionId[currentQ.id] ?? null : null,
+      leaderboard: rankLeaderboard(playerList),
+      players: playerList,
+      answeredCount: Object.keys(submissions).length,
+      connectedCount: playerList.filter((p) => p.connected).length,
+      lastReport: this.lastReport,
+      shareFullReport: this.shareFullReport,
+    };
+  }
+
+  public setShareFullReport(enabled: boolean): void {
+    this.shareFullReport = enabled;
+    this.emitState();
+    if (this.phase === "PODIUM" && enabled && this.lastReport) {
+      void this.sendReportToConnectedPlayers(this.lastReport);
+    }
+  }
+
+  private buildPublicQuestionFor(question: Question): PublicQuestion {
+    if (question.type !== "ORDERING") {
+      return toPublicQuestion(question);
+    }
+    const existingOrder = this.orderingShuffles[question.id];
+    if (existingOrder) {
+      const byId = new Map(question.items.map((item) => [item.id, item]));
+      const ordered = existingOrder
+        .map((id) => byId.get(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item));
+      if (ordered.length === question.items.length) {
+        return toPublicQuestion(question, ordered);
+      }
+    }
+    const shuffled = shuffleOrderingItems(question.items, question.correctOrderIds);
+    this.orderingShuffles[question.id] = shuffled.map((item) => item.id);
+    return toPublicQuestion(question, shuffled);
+  }
+
+  private getQuestionTimeLimitSec(questionId: string): number {
+    return (
+      this.modeSettings.perQuestionTimeLimitSec[questionId] ?? this.modeSettings.timeLimitSec
+    );
+  }
+
+  private getSnapshot(): HostSessionSnapshot {
+    const assetIds: string[] = [];
+    for (const q of this.bank.questions) {
+      if (q.image && "assetId" in q.image && q.image.assetId) {
+        assetIds.push(q.image.assetId);
+      }
+    }
+    return {
+      sessionId: this.sessionId,
+      roomCode: this.roomCode,
+      hostToken: this.hostToken,
+      bank: this.bank,
+      scoringProfile: this.scoringProfile,
+      modeSettings: this.modeSettings,
+      assetIds,
+      orderingShuffles: this.orderingShuffles,
+      phase: this.phase,
+      questionIndex: this.questionIndex,
+      introStartedAtMs: this.introStartedAtMs,
+      questionStartedAtMs: this.questionStartedAtMs,
+      questionEndsAtMs: this.questionEndsAtMs,
+      players: this.players,
+      playerTokens: this.playerTokens,
+      answersByQuestionId: this.answersByQuestionId,
+      gradedQuestionIds: Array.from(this.gradedQuestionIds),
+      createdAtMs: this.createdAtMs,
+      updatedAtMs: this.nowFn(),
+    };
+  }
+
+  private async persistSnapshot(): Promise<void> {
+    this.updatedAtMs = this.nowFn();
+    await this.db.saveSnapshot(this.getSnapshot());
+  }
+
+  private handlePeerOpen(playerId: string, nickname: string): void {
+    const existing = this.players[playerId];
+    if (!existing) {
+      this.players[playerId] = {
+        playerId,
+        nickname,
+        connected: true,
+        joinQuestionIndex: this.questionIndex,
+        score: 0,
+        correctCount: 0,
+        fffWins: 0,
+        totalCorrectTimeMs: 0,
+        outcomes: {},
+      };
+    } else {
+      existing.connected = true;
+    }
+    this.emitState();
+    void this.persistSnapshot();
+
+    // Pre-warm asset for current or upcoming question for this peer
+    const preloadQuestion =
+      this.phase === "LOBBY"
+        ? this.bank.questions[0]
+        : this.phase === "LEADERBOARD"
+          ? this.bank.questions[this.questionIndex + 1]
+          : this.bank.questions[this.questionIndex];
+    if (preloadQuestion?.image && "assetId" in preloadQuestion.image && preloadQuestion.image.assetId) {
+      void this.sendAssetToPeer(playerId, preloadQuestion.image.assetId);
+    }
+  }
+
+  private handlePeerDisconnected(playerId: string): void {
+    const existing = this.players[playerId];
+    if (existing) {
+      existing.connected = false;
+      this.emitState();
+      void this.persistSnapshot();
+    }
+  }
+
+  private async sendAssetToPeer(playerId: string, assetId: string): Promise<void> {
+    const asset = await this.db.getAsset(assetId);
+    if (!asset || this.disposed) return;
+
+    const total = Math.max(1, Math.ceil(asset.dataBase64.length / ASSET_CHUNK_SIZE));
+    for (let index = 0; index < total; index++) {
+      const data = asset.dataBase64.slice(
+        index * ASSET_CHUNK_SIZE,
+        (index + 1) * ASSET_CHUNK_SIZE
+      );
+      this.transport.sendToPeer(playerId, {
+        type: "ASSET_CHUNK",
+        assetId,
+        mimeType: asset.mimeType,
+        index,
+        total,
+        data,
+      });
+    }
+  }
+
+  private async preloadAssetForNextQuestion(index: number): Promise<void> {
+    const q = this.bank.questions[index];
+    if (!q?.image || !("assetId" in q.image) || !q.image.assetId) return;
+    const assetId = q.image.assetId;
+    const asset = await this.db.getAsset(assetId);
+    if (!asset || this.disposed) return;
+
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+    const total = Math.max(1, Math.ceil(asset.dataBase64.length / ASSET_CHUNK_SIZE));
+    for (let chunkIdx = 0; chunkIdx < total; chunkIdx++) {
+      const data = asset.dataBase64.slice(
+        chunkIdx * ASSET_CHUNK_SIZE,
+        (chunkIdx + 1) * ASSET_CHUNK_SIZE
+      );
+      await this.transport.broadcastBatched(connectedIds, () => ({
+        type: "ASSET_CHUNK",
+        assetId,
+        mimeType: asset.mimeType,
+        index: chunkIdx,
+        total,
+        data,
+      }));
+    }
+  }
+
+  public async handleDataMessage(playerId: string, msg: DataChannelMessage): Promise<void> {
+    if (this.disposed) return;
+
+    // Check deadline on every incoming message in case background tab throttled timers
+    await this.checkDeadline();
+
+    switch (msg.type) {
+      case "PING":
+        this.transport.sendToPeer(playerId, {
+          type: "PONG",
+          clientSentAtMs: msg.clientSentAtMs,
+          hostNowMs: this.nowFn(),
+        });
+        break;
+
+      case "PLAYER_HELLO": {
+        const player = this.players[playerId];
+        if (!player) return;
+        const currentQ = this.bank.questions[this.questionIndex] ?? null;
+        const submissions = currentQ ? this.answersByQuestionId[currentQ.id] ?? {} : {};
+        const alreadyAnswered = Boolean(submissions[playerId]);
+        const lastOutcome = currentQ ? player.outcomes[currentQ.id] ?? null : null;
+        const reveal = currentQ ? this.revealsByQuestionId[currentQ.id] ?? null : null;
+        const leaderboard =
+          this.phase === "LEADERBOARD" || this.phase === "PODIUM"
+            ? buildLeaderboardSync(Object.values(this.players), playerId)
+            : null;
+
+        this.transport.sendToPeer(playerId, {
+          type: "WELCOME_SYNC",
+          hostNowMs: this.nowFn(),
+          sessionId: this.sessionId,
+          modeId: this.modeSettings.modeId,
+          phase: this.phase,
+          questionIndex: this.questionIndex,
+          totalQuestions: this.bank.questions.length,
+          questionStartedAtMs: this.questionStartedAtMs,
+          questionEndsAtMs: this.questionEndsAtMs,
+          publicQuestion:
+            this.phase === "QUESTION_ACTIVE" && currentQ
+              ? this.buildPublicQuestionFor(currentQ)
+              : null,
+          alreadyAnswered,
+          score: player.score,
+          lastOutcome,
+          reveal,
+          leaderboard,
+        });
+        break;
+      }
+
+      case "ASSET_READY": {
+        let readySet = this.assetReadyByAssetId[msg.assetId];
+        if (!readySet) {
+          readySet = new Set();
+          this.assetReadyByAssetId[msg.assetId] = readySet;
+        }
+        readySet.add(playerId);
+        this.maybeAdvanceFromIntro();
+        break;
+      }
+
+      case "SUBMIT_ANSWER": {
+        await this.handleSubmitAnswer(playerId, msg.questionId, msg.payload);
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  private validateSubmissionMatchesQuestion(
+    question: Question,
+    payload: AnswerPayload
+  ): boolean {
+    if (payload.kind !== question.type) {
+      return false;
+    }
+    switch (question.type) {
+      case "MULTIPLE_CHOICE":
+      case "IMAGE_BASED":
+        return (
+          (payload.kind === "MULTIPLE_CHOICE" || payload.kind === "IMAGE_BASED") &&
+          question.options.some((o) => o.id === payload.optionId)
+        );
+      case "TRUE_FALSE":
+      case "FILL_IN_THE_BLANK":
+      case "NUMERIC":
+        return true;
+      case "ORDERING": {
+        if (payload.kind !== "ORDERING") return false;
+        if (payload.orderedIds.length !== question.items.length) return false;
+        const itemIds = new Set(question.items.map((i) => i.id));
+        const seen = new Set<string>();
+        for (const id of payload.orderedIds) {
+          if (!itemIds.has(id) || seen.has(id)) return false;
+          seen.add(id);
+        }
+        return true;
+      }
+    }
+  }
+
+  private async handleSubmitAnswer(
+    playerId: string,
+    questionId: string,
+    payload: AnswerPayload
+  ): Promise<void> {
+    const currentQ = this.bank.questions[this.questionIndex];
+    const now = this.nowFn();
+    if (
+      this.phase !== "QUESTION_ACTIVE" ||
+      !currentQ ||
+      currentQ.id !== questionId ||
+      this.questionStartedAtMs === null ||
+      this.questionEndsAtMs === null
+    ) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    if (now > this.questionEndsAtMs + this.modeSettings.lateGraceMs) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      await this.finishActiveQuestion();
+      return;
+    }
+
+    const player = this.players[playerId];
+    if (!player) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    let submissions = this.answersByQuestionId[questionId];
+    if (!submissions) {
+      submissions = {};
+      this.answersByQuestionId[questionId] = submissions;
+    }
+
+    if (submissions[playerId]) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "DUPLICATE",
+      });
+      return;
+    }
+
+    if (!this.validateSubmissionMatchesQuestion(currentQ, payload)) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "INVALID_PAYLOAD",
+      });
+      return;
+    }
+
+    const mode = getQuizMode(this.modeSettings.modeId);
+    if (!mode) {
+      throw new Error(`Unknown modeId: ${this.modeSettings.modeId}`);
+    }
+
+    const roundState: RoundState = {
+      phase: this.phase,
+      questionIndex: this.questionIndex,
+      question: currentQ,
+      startedAtMs: this.questionStartedAtMs,
+      endsAtMs: this.questionEndsAtMs,
+      lateGraceMs: this.modeSettings.lateGraceMs,
+      nowMs: now,
+      players: Object.values(this.players),
+      submissionsByPlayerId: submissions,
+    };
+
+    if (!mode.canAnswer(player, roundState)) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    const submission: SubmissionRecord = {
+      playerId,
+      questionId,
+      payload,
+      receivedAtMs: now,
+    };
+
+    // Persist accepted answer to IndexedDB BEFORE acknowledging
+    await this.db.saveAnswer(this.sessionId, submission);
+    submissions[playerId] = submission;
+
+    this.transport.sendToPeer(playerId, {
+      type: "ANSWER_ACK",
+      questionId,
+      accepted: true,
+      code: "ACCEPTED",
+    });
+    this.emitState();
+
+    const updatedRoundState: RoundState = {
+      ...roundState,
+      submissionsByPlayerId: submissions,
+    };
+    if (mode.shouldEndRound(updatedRoundState, this.modeSettings.options)) {
+      await this.finishActiveQuestion();
+    }
+  }
+
+  public async checkDeadline(): Promise<void> {
+    if (
+      this.phase === "QUESTION_ACTIVE" &&
+      this.questionEndsAtMs !== null &&
+      this.nowFn() >= this.questionEndsAtMs + this.modeSettings.lateGraceMs
+    ) {
+      await this.finishActiveQuestion();
+    }
+  }
+
+  public async startGame(): Promise<void> {
+    if (this.phase !== "LOBBY" || this.bank.questions.length === 0) {
+      return;
+    }
+    this.questionIndex = 0;
+    await this.enterQuestionIntro();
+  }
+
+  private clearRoundTimers(): void {
+    if (this.introTimer !== null) {
+      clearTimeout(this.introTimer);
+      this.introTimer = null;
+    }
+    if (this.introImageWaitTimer !== null) {
+      clearTimeout(this.introImageWaitTimer);
+      this.introImageWaitTimer = null;
+    }
+    if (this.roundTimer !== null) {
+      clearTimeout(this.roundTimer);
+      this.roundTimer = null;
+    }
+  }
+
+  private async enterQuestionIntro(): Promise<void> {
+    this.clearRoundTimers();
+    const question = this.bank.questions[this.questionIndex];
+    if (!question) return;
+
+    this.phase = "QUESTION_INTRO";
+    this.introStartedAtMs = this.nowFn();
+    this.questionStartedAtMs = null;
+    this.questionEndsAtMs = null;
+    this.introMinElapsed = this.modeSettings.introMs <= 0;
+
+    if (question.image && "assetId" in question.image && question.image.assetId) {
+      void this.preloadAssetForNextQuestion(this.questionIndex);
+    }
+
+    const { basePoints, multiplier } = resolveQuestionScoring(
+      question.id,
+      this.scoringProfile
+    );
+    const timeLimitSec = this.getQuestionTimeLimitSec(question.id);
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+
+    await this.persistSnapshot();
+    this.emitState();
+
+    await this.transport.broadcastBatched(connectedIds, () => ({
+      type: "QUESTION_INTRO_MSG",
+      hostNowMs: this.nowFn(),
+      questionIndex: this.questionIndex,
+      totalQuestions: this.bank.questions.length,
+      prompt: question.prompt,
+      questionType: question.type,
+      basePoints,
+      multiplier,
+      timeLimitSec,
+      image: question.image,
+      imageAlt: question.imageAlt,
+    }));
+
+    this.beginQuestionIntroTimers();
+  }
+
+  private beginQuestionIntroTimers(): void {
+    const elapsed =
+      this.introStartedAtMs !== null ? Math.max(0, this.nowFn() - this.introStartedAtMs) : 0;
+    const remainingIntro = Math.max(0, this.modeSettings.introMs - elapsed);
+
+    if (remainingIntro === 0) {
+      this.introMinElapsed = true;
+      this.maybeAdvanceFromIntro();
+    } else {
+      this.introTimer = setTimeout(() => {
+        this.introTimer = null;
+        this.introMinElapsed = true;
+        this.maybeAdvanceFromIntro();
+      }, remainingIntro);
+    }
+
+    this.introImageWaitTimer = setTimeout(() => {
+      this.introImageWaitTimer = null;
+      if (this.phase === "QUESTION_INTRO") {
+        void this.activateCurrentQuestion();
+      }
+    }, Math.max(remainingIntro, INTRO_IMAGE_WAIT_MAX_MS));
+  }
+
+  private isAssetReadyForIntro(): boolean {
+    const q = this.bank.questions[this.questionIndex];
+    if (!q?.image || !("assetId" in q.image) || !q.image.assetId) {
+      return true;
+    }
+    const connected = Object.values(this.players).filter((p) => p.connected);
+    if (connected.length === 0) {
+      return true;
+    }
+    const readySet = this.assetReadyByAssetId[q.image.assetId];
+    if (!readySet) {
+      return false;
+    }
+    let readyCount = 0;
+    for (const p of connected) {
+      if (readySet.has(p.playerId)) {
+        readyCount += 1;
+      }
+    }
+    return readyCount / connected.length >= INTRO_IMAGE_READY_RATIO;
+  }
+
+  private maybeAdvanceFromIntro(): void {
+    if (this.phase !== "QUESTION_INTRO" || !this.introMinElapsed) {
+      return;
+    }
+    if (this.isAssetReadyForIntro()) {
+      void this.activateCurrentQuestion();
+    }
+  }
+
+  public async activateCurrentQuestion(): Promise<void> {
+    if (this.phase !== "QUESTION_INTRO" || this.disposed) return;
+    this.clearRoundTimers();
+    const question = this.bank.questions[this.questionIndex];
+    if (!question) return;
+
+    const now = this.nowFn();
+    const timeLimitSec = this.getQuestionTimeLimitSec(question.id);
+    this.phase = "QUESTION_ACTIVE";
+    this.questionStartedAtMs = now;
+    this.questionEndsAtMs = computeQuestionEndsAtMs(now, timeLimitSec);
+    if (!this.answersByQuestionId[question.id]) {
+      this.answersByQuestionId[question.id] = {};
+    }
+
+    const publicQuestion = this.buildPublicQuestionFor(question);
+    await this.persistSnapshot();
+    this.emitState();
+
+    this.armRoundTimer(timeLimitSec * 1000 + this.modeSettings.lateGraceMs);
+
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+
+    await this.transport.broadcastBatched(connectedIds, () => ({
+      type: "QUESTION_START",
+      hostNowMs: this.nowFn(),
+      modeId: this.modeSettings.modeId,
+      questionIndex: this.questionIndex,
+      totalQuestions: this.bank.questions.length,
+      questionStartedAtMs: this.questionStartedAtMs!,
+      questionEndsAtMs: this.questionEndsAtMs!,
+      publicQuestion,
+    }));
+  }
+
+  private armRoundTimer(delayMs: number): void {
+    if (this.roundTimer !== null) {
+      clearTimeout(this.roundTimer);
+    }
+    this.roundTimer = setTimeout(() => {
+      this.roundTimer = null;
+      void this.finishActiveQuestion();
+    }, Math.max(0, delayMs));
+  }
+
+  public async endQuestionEarly(): Promise<void> {
+    if (this.phase !== "QUESTION_ACTIVE") return;
+    await this.finishActiveQuestion();
+  }
+
+  private async finishActiveQuestion(): Promise<void> {
+    if (this.phase !== "QUESTION_ACTIVE" || this.disposed) return;
+    this.clearRoundTimers();
+
+    const question = this.bank.questions[this.questionIndex];
+    if (!question) return;
+
+    if (!this.gradedQuestionIds.has(question.id)) {
+      this.gradedQuestionIds.add(question.id);
+      const mode = getQuizMode(this.modeSettings.modeId);
+      if (!mode) {
+        throw new Error(`Unknown modeId: ${this.modeSettings.modeId}`);
+      }
+
+      const playerList = Object.values(this.players);
+      const startedAtMs = this.questionStartedAtMs ?? this.nowFn();
+      const durationMs = this.getQuestionTimeLimitSec(question.id) * 1000;
+      const submissions = this.answersByQuestionId[question.id] ?? {};
+
+      const outcomes = mode.scoreRound(
+        {
+          question,
+          questionIndex: this.questionIndex,
+          startedAtMs,
+          durationMs,
+          lateGraceMs: this.modeSettings.lateGraceMs,
+          players: playerList,
+          submissionsByPlayerId: submissions,
+        },
+        this.modeSettings.options,
+        this.scoringProfile
+      );
+
+      playerList.forEach((player, idx) => {
+        const outcome = outcomes[idx];
+        if (!outcome) return;
+        player.outcomes[question.id] = outcome;
+        player.score = outcome.scoreAfter;
+        if (outcome.correct) {
+          player.correctCount += 1;
+          if (outcome.elapsedMs !== null) {
+            player.totalCorrectTimeMs += outcome.elapsedMs;
+          }
+          if (outcome.rank === 1) {
+            player.fffWins += 1;
+          }
+        }
+      });
+
+      const updatedPlayers = mode.afterRound(playerList, this.modeSettings.options);
+      const nextPlayersMap: Record<string, PlayerRecord> = {};
+      for (const p of updatedPlayers) {
+        nextPlayersMap[p.playerId] = p;
+      }
+      this.players = nextPlayersMap;
+
+      this.revealsByQuestionId[question.id] = buildQuestionReveal(question, outcomes);
+    }
+
+    this.phase = "QUESTION_REVEAL";
+    await this.persistSnapshot();
+    this.emitState();
+
+    const reveal = this.revealsByQuestionId[question.id]!;
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+
+    await this.transport.broadcastBatched(connectedIds, (pid) => ({
+      type: "QUESTION_END",
+      hostNowMs: this.nowFn(),
+      questionId: question.id,
+      reveal,
+      outcome: this.players[pid]?.outcomes[question.id] ?? null,
+    }));
+  }
+
+  public async showLeaderboard(): Promise<void> {
+    if (this.phase !== "QUESTION_REVEAL") return;
+    this.phase = "LEADERBOARD";
+    await this.persistSnapshot();
+    this.emitState();
+
+    const isFinal = this.questionIndex + 1 >= this.bank.questions.length;
+    if (!isFinal) {
+      void this.preloadAssetForNextQuestion(this.questionIndex + 1);
+    }
+
+    const playerList = Object.values(this.players);
+    const connectedIds = playerList.filter((p) => p.connected).map((p) => p.playerId);
+
+    await this.transport.broadcastBatched(connectedIds, (pid) => {
+      const sync = buildLeaderboardSync(playerList, pid);
+      return {
+        type: "LEADERBOARD_SYNC",
+        hostNowMs: this.nowFn(),
+        top: sync.top,
+        self: sync.self,
+        isFinal,
+      };
+    });
+  }
+
+  public async nextQuestion(): Promise<void> {
+    if (this.phase !== "LEADERBOARD") return;
+    if (this.questionIndex + 1 < this.bank.questions.length) {
+      this.questionIndex += 1;
+      await this.enterQuestionIntro();
+      return;
+    }
+
+    this.phase = "PODIUM";
+    const playerList = Object.values(this.players);
+    const report = buildSessionReport({
+      sessionId: this.sessionId,
+      bank: this.bank,
+      modeId: this.modeSettings.modeId,
+      players: playerList,
+      createdAtMs: this.createdAtMs,
+      finishedAtMs: this.nowFn(),
+    });
+    this.lastReport = report;
+    await this.db.saveReport(report);
+    await this.persistSnapshot();
+    this.emitState();
+
+    const connectedIds = playerList.filter((p) => p.connected).map((p) => p.playerId);
+    await this.transport.broadcastBatched(connectedIds, (pid) => {
+      const sync = buildLeaderboardSync(playerList, pid);
+      return {
+        type: "GAME_OVER",
+        hostNowMs: this.nowFn(),
+        top: sync.top,
+        self: sync.self,
+      };
+    });
+
+    await this.sendReportToConnectedPlayers(report);
+  }
+
+  private async sendReportToConnectedPlayers(report: SessionReport): Promise<void> {
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+
+    for (const pid of connectedIds) {
+      const playerReport = this.shareFullReport
+        ? report
+        : buildPlayerScopedReport(report, pid);
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(playerReport))));
+      const total = Math.max(1, Math.ceil(encoded.length / ASSET_CHUNK_SIZE));
+      for (let index = 0; index < total; index++) {
+        this.transport.sendToPeer(pid, {
+          type: "REPORT_CHUNK",
+          sessionId: this.sessionId,
+          index,
+          total,
+          data: encoded.slice(index * ASSET_CHUNK_SIZE, (index + 1) * ASSET_CHUNK_SIZE),
+        });
+      }
+    }
+  }
+
+  public async playAgain(): Promise<void> {
+    if (this.phase !== "PODIUM") return;
+    this.clearRoundTimers();
+
+    // New sessionId; clear scores, answers, outcomes, gradedQuestionIds; keep players & saved report
+    this.sessionId = `sess_${generateSecureToken(16).slice(0, 12)}`;
+    this.phase = "LOBBY";
+    this.questionIndex = 0;
+    this.introStartedAtMs = null;
+    this.questionStartedAtMs = null;
+    this.questionEndsAtMs = null;
+    this.answersByQuestionId = {};
+    this.gradedQuestionIds.clear();
+    this.revealsByQuestionId = {};
+    this.orderingShuffles = {};
+    this.createdAtMs = this.nowFn();
+
+    for (const player of Object.values(this.players)) {
+      player.score = 0;
+      player.correctCount = 0;
+      player.fffWins = 0;
+      player.totalCorrectTimeMs = 0;
+      player.joinQuestionIndex = 0;
+      player.outcomes = {};
+    }
+
+    await this.persistSnapshot();
+    this.emitState();
+
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+    await this.transport.broadcastBatched(connectedIds, (pid) => ({
+      type: "WELCOME_SYNC",
+      hostNowMs: this.nowFn(),
+      sessionId: this.sessionId,
+      modeId: this.modeSettings.modeId,
+      phase: "LOBBY",
+      questionIndex: 0,
+      totalQuestions: this.bank.questions.length,
+      questionStartedAtMs: null,
+      questionEndsAtMs: null,
+      publicQuestion: null,
+      alreadyAnswered: false,
+      score: 0,
+      lastOutcome: null,
+      reveal: null,
+      leaderboard: null,
+    }));
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    this.clearRoundTimers();
+    for (const unsub of this.unsubs) {
+      unsub();
+    }
+    this.unsubs.length = 0;
+  }
+}
