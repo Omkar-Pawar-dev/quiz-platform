@@ -136,6 +136,6 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Answer → ACK latency: `p50=34.6 ms`, `p95=41.3 ms`, `max=42.6 ms`
   - Total elapsed: `1.03s`; Memory: `rss=163.2 MB`, `heapUsed=66.1 MB`; CPU: `user=860.0 ms`, `system=188.0 ms`
 - **Handoff / Remaining Items for Cursor / User:**
-  1. **Browser E2E verification:** Blocked in this run because Chrome remote debugging (`DevToolsActivePort`) was unavailable; start `npm run dev` and test Host + Player tabs in Chrome (`http://localhost:5173/?host=1` and `?room=CODE`).
+  1. **Browser E2E verification:** Passed manually by user in Microsoft Edge (`http://localhost:5173/` + `ws://localhost:8787/ws` — user confirmed "everything works").
   2. **250-peer live WebRTC capacity:** `tests/load/load250.ts` ran live `ws` signaling, `HostPeerManager`, `HostGameEngine`, and IndexedDB with in-memory simulated `DataChannel`s; live 250-browser WebRTC capacity remains unverified.
   3. **Production deploy & cellular smoke test:** Push repo to GitHub, set `VITE_SIGNALING_HTTP_URL` / `VITE_SIGNALING_WS_URL` Actions vars for Pages (`.github/workflows/pages.yml`), provision always-on Render Web Service (`render.yaml`) with `METERED_APP_NAME`, `METERED_TURN_API_KEY`, and `CORS_ORIGIN`, then smoke-test laptop host + cellular phone player (and `?forceRelay=1`).
