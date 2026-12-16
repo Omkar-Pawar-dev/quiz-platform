@@ -14,8 +14,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 2.1 | `signaling-server/roomStore.ts` | passed | committed |
 | 2.2 | `signaling-server/iceConfig.ts` | passed | committed |
 | 2.3 | `signaling-server/server.ts` | passed | committed |
-| 2.4 | `client/src/storage/quizDb.ts` | in_progress | - |
-| 3.1 | `client/src/network/signalingClient.ts` | pending | - |
+| 2.4 | `client/src/storage/quizDb.ts` | passed | committed |
+| 3.1 | `client/src/network/signalingClient.ts` | in_progress | - |
 | 3.2 | `client/src/network/hostPeerManager.ts` | pending | - |
 | 3.3 | `client/src/network/playerPeerClient.ts` | pending | - |
 | 4.1 | `client/src/engine/hostGameEngine.ts` | pending | - |
@@ -76,3 +76,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `signaling-server/server.ts`, `signaling-server/server.test.ts`
 - **Exports:** `createSignalingServer`, `parseCorsOrigins`, `SignalingServerOptions`
 - **Verification:** `npm run typecheck` and `npm test` passed (`server.test.ts` verified `/health`, `/api/ice-servers`, CORS/Origin enforcement, security headers, 405 method errors, room create/join/SDP/ICE relay, socket-bound identity enforcement, and host disconnect/reclaim).
+
+### Step 2.4 Details (Passed)
+- **Files:** `client/src/storage/quizDb.ts`, `client/src/storage/quizDb.test.ts`
+- **Exports:** `QuizDb`, `detectImageMimeFromBytes`, `validateImageAssetRecord`, `processImageUpload`, `uint8ToBase64`, `base64ToUint8`
+- **Verification:** `npm run typecheck` and `npm test` passed (`quizDb.test.ts` verified persistence across reloads, per-answer storage recovery, invalid sheet rejection, and SVG/magic-byte rejection).
