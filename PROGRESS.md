@@ -13,8 +13,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 1.6 | `shared/report.ts` & `shared/csvBank.ts` | passed | committed |
 | 2.1 | `signaling-server/roomStore.ts` | passed | committed |
 | 2.2 | `signaling-server/iceConfig.ts` | passed | committed |
-| 2.3 | `signaling-server/server.ts` | in_progress | - |
-| 2.4 | `client/src/storage/quizDb.ts` | pending | - |
+| 2.3 | `signaling-server/server.ts` | passed | committed |
+| 2.4 | `client/src/storage/quizDb.ts` | in_progress | - |
 | 3.1 | `client/src/network/signalingClient.ts` | pending | - |
 | 3.2 | `client/src/network/hostPeerManager.ts` | pending | - |
 | 3.3 | `client/src/network/playerPeerClient.ts` | pending | - |
@@ -71,3 +71,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `signaling-server/iceConfig.ts`, `signaling-server/iceConfig.test.ts`
 - **Exports:** `IceConfigProvider`, `ICE_CACHE_TTL_MS`, `METERED_FETCH_TIMEOUT_MS`, `FALLBACK_STUN_SERVERS`
 - **Verification:** `npm run typecheck` and `npm test` passed (`iceConfig.test.ts` verified STUN fallback, 5-minute caching, and API key redaction on errors).
+
+### Step 2.3 Details (Passed)
+- **Files:** `signaling-server/server.ts`, `signaling-server/server.test.ts`
+- **Exports:** `createSignalingServer`, `parseCorsOrigins`, `SignalingServerOptions`
+- **Verification:** `npm run typecheck` and `npm test` passed (`server.test.ts` verified `/health`, `/api/ice-servers`, CORS/Origin enforcement, security headers, 405 method errors, room create/join/SDP/ICE relay, socket-bound identity enforcement, and host disconnect/reclaim).
