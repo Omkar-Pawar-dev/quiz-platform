@@ -6,8 +6,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | --- | --- | --- | --- |
 | 0.1 | Workspace scaffold, configs, CI/Render stubs, README, smoke tests | passed | pending commit |
 | 1.1 | `shared/types.ts` | passed | committed |
-| 1.2 | `shared/timerSync.ts` | in_progress | - |
-| 1.3 | `shared/protocol.ts` | pending | - |
+| 1.2 | `shared/timerSync.ts` | passed | committed |
+| 1.3 | `shared/protocol.ts` | in_progress | - |
 | 1.4 | `shared/scoring.ts` | pending | - |
 | 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | pending | - |
 | 1.6 | `shared/report.ts` & `shared/csvBank.ts` | pending | - |
@@ -36,3 +36,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `shared/types.ts`, `shared/index.ts`
 - **Exports:** `SCHEMA_VERSION`, `GamePhase`, `QuestionType`, `AssetRef`, `ImageAssetRecord`, `Question`, `QuestionBank`, `PublicQuestion`, `AnswerPayload`, `ScoringProfile`, `ModeSettings`, `ClassicModeOptions`, `PlayerRecord`, `GradedQuestionOutcome`, `SubmissionRecord`, `RoundState`, `RoundInput`, `QuestionReveal`, `LeaderboardEntry`, `HostSessionSnapshot`, `SessionReport`, `IceServerConfig`, `IceServersResponse`
 - **Verification:** `npm run typecheck` and `npm test` passed.
+
+### Step 1.2 Details (Passed)
+- **Files:** `shared/timerSync.ts`, `shared/timerSync.test.ts`, `shared/index.ts`
+- **Exports:** `computeQuestionEndsAtMs`, `clampElapsedMs`, `computeRemainingMs`, `estimateClockOffsetMs`
+- **Verification:** `npm run typecheck` and `npm test` passed (4 new tests in `timerSync.test.ts`).
