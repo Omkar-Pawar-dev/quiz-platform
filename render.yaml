@@ -2,7 +2,7 @@ services:
   - type: web
     name: quiz-platform-signaling
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --include=dev && npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server
     startCommand: npm run start -w @quiz-platform/signaling-server
     healthCheckPath: /health

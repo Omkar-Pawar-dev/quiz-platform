@@ -58,6 +58,7 @@ export function HostStage({
 }: HostStageProps) {
   const [forceRelay, setForceRelay] = useState(initialForceRelay);
   const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
+  const [creatingRoom, setCreatingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -166,6 +167,7 @@ export function HostStage({
     peerManagerRef.current = null;
     signalingRef.current?.close();
     signalingRef.current = null;
+    setCreatingRoom(false);
     setEngineState(null);
     setShowReport(false);
   };
@@ -202,6 +204,7 @@ export function HostStage({
     }
 
     cleanupSession();
+    setCreatingRoom(true);
     const hostToken = generateSecureToken();
     const signaling = new SignalingClient();
     signaling.onStatusChange(setSignalingStatus);
@@ -210,6 +213,7 @@ export function HostStage({
     const unsub = signaling.onMessage((msg) => {
       if (msg.type === "ROOM_CREATED") {
         unsub();
+        setCreatingRoom(false);
         const peerManager = new HostPeerManager({
           signaling,
           roomCode: msg.roomCode,
@@ -226,6 +230,7 @@ export function HostStage({
         });
         attachEngineSession(signaling, peerManager, engine);
       } else if (msg.type === "ROOM_ERROR") {
+        setCreatingRoom(false);
         setRoomError(`${msg.code}: ${msg.message}`);
       }
     });
@@ -348,6 +353,12 @@ export function HostStage({
           </div>
         )}
 
+        {creatingRoom && (
+          <div className="banner-info">
+            Connecting to signaling server ({signalingStatus})... On a free Render instance, waking from idle spin-down can take 30–50 seconds.
+          </div>
+        )}
+
         {recoverableSnapshot && (
           <div className="card">
             <div className="row-between">
@@ -437,10 +448,10 @@ export function HostStage({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={banks.length === 0}
+            disabled={banks.length === 0 || creatingRoom}
             onClick={() => void handleLaunchRoom()}
           >
-            Create Room & Open Lobby
+            {creatingRoom ? "Connecting to Server..." : "Create Room & Open Lobby"}
           </button>
         </div>
 

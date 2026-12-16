@@ -378,6 +378,12 @@ export function PlayerStage({
         </div>
       )}
 
+      {(connStatus === "joining" || connStatus === "reconnecting") && !errorMsg && (
+        <div className="banner-info">
+          Connecting to room {joinedRoomCode}... If the free signaling server is waking from sleep, this can take 30–50 seconds.
+        </div>
+      )}
+
       {errorMsg && (
         <div className="banner-error" role="alert">
           <div>{errorMsg}</div>

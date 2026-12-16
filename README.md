@@ -52,7 +52,7 @@ Production requires **HTTPS** and **WSS** (`wss://`) for WebRTC and strict brows
 ### 1. Signaling Server on Render
 
 - Create a **Render Web Service** (Node) using `render.yaml`.
-- Use an **always-on** instance (disable spin-down; a sleeping free instance causes connection failures).
+- `render.yaml` defaults to `plan: free` (no credit card required). Free Render instances spin down after ~15 minutes of inactivity and take ~30–50 seconds to wake on the first request; switch to `plan: starter` (always-on) if you want zero cold-start delay.
 - Configure Render environment variables:
   - `CORS_ORIGIN=https://<your-github-username>.github.io` (comma-separated if multiple origins)
   - `METERED_APP_NAME=<your-metered-app-name>`
