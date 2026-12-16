@@ -11,8 +11,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 1.4 | `shared/scoring.ts` | passed | committed |
 | 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | passed | committed |
 | 1.6 | `shared/report.ts` & `shared/csvBank.ts` | passed | committed |
-| 2.1 | `signaling-server/roomStore.ts` | in_progress | - |
-| 2.2 | `signaling-server/iceConfig.ts` | pending | - |
+| 2.1 | `signaling-server/roomStore.ts` | passed | committed |
+| 2.2 | `signaling-server/iceConfig.ts` | in_progress | - |
 | 2.3 | `signaling-server/server.ts` | pending | - |
 | 2.4 | `client/src/storage/quizDb.ts` | pending | - |
 | 3.1 | `client/src/network/signalingClient.ts` | pending | - |
@@ -61,3 +61,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `shared/report.ts`, `shared/csvBank.ts`, `shared/report.test.ts`, `shared/csvBank.test.ts`, `shared/index.ts`
 - **Exports:** `escapeCsvCell`, `formatAnswerPayload`, `formatCorrectAnswer`, `buildSessionReport`, `buildPlayerScopedReport`, `exportSessionReportToCsv`, `MAX_CSV_BYTES`, `MAX_CSV_QUESTIONS`, `CSV_BANK_HEADERS`, `parseQuestionBankCsv`, `buildQuestionBankFromCsv`, `exportQuestionBankToCsv`, `QUESTION_BANK_CSV_TEMPLATE`
 - **Verification:** `npm run typecheck` and `npm test` passed (22/22 tests in `shared`, 24/24 total).
+
+### Step 2.1 Details (Passed)
+- **Files:** `signaling-server/roomStore.ts`, `signaling-server/roomStore.test.ts`
+- **Exports:** `RoomStore`, `RoomRecord`, `RoomPlayerEntry`, `RoomStoreResult`
+- **Verification:** `npm run typecheck` and `npm test` passed (`roomStore.test.ts` verified player 251 rejection, token mismatch rejection, nickname preservation on resume, host grace, reclaim, and expiry cleanup).
