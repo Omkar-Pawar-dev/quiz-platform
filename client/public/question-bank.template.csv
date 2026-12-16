@@ -1,0 +1,7 @@
+type,prompt,imageUrl,imageAlt,explanation,option1,option2,option3,option4,option5,option6,correctOption,trueLabel,falseLabel,correctValue,acceptedAnswers,caseSensitive,trimWhitespace,collapseInternalWhitespace,placeholder,item1,item2,item3,item4,item5,item6,correctOrder,unit,targetValue,tolerance
+MULTIPLE_CHOICE,"What is the capital of France?",,,"Paris has been the capital since the 10th century.",London,Paris,Berlin,Madrid,,,2,,,,,,,,,,,,,,,,,,
+IMAGE_BASED,"Which iconic landmark is shown?",https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?w=800,"Eiffel Tower in Paris","Built in 1889 for the World's Fair.",Eiffel Tower,Big Ben,Colosseum,,,,1,,,,,,,,,,,,,,,,,,
+TRUE_FALSE,"Water boils at 100°C at standard atmospheric pressure.",,,"Standard sea-level boiling point is 100°C.",,,,,,,,True,False,TRUE,,,,,,,,,,,,,,,
+FILL_IN_THE_BLANK,"What is the chemical symbol for water?",,,"H2O represents two hydrogen atoms and one oxygen atom.",,,,,,,,,,,H2O|water,FALSE,TRUE,TRUE,"Type chemical formula",,,,,,,,,,
+ORDERING,"Order these planets from closest to the Sun to farthest.",,,"Mercury, Venus, Earth, Mars.",,,,,,,,,,,,,,,,Earth,Mars,Mercury,Venus,,,3|4|1|2,,,
+NUMERIC,"What is the approximate value of Pi to two decimal places?",,,"Pi is approximately 3.14159.",,,,,,,,,,,,,,,,,,,,,,,rad,3.14,0.01

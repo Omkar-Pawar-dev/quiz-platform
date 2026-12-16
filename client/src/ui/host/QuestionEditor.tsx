@@ -1,0 +1,896 @@
+import { type ChangeEvent, useState } from "react";
+import {
+  type CsvParseResult,
+  MAX_CSV_BYTES,
+  SCHEMA_VERSION,
+  buildQuestionBankFromCsv,
+  exportQuestionBankToCsv,
+  generateSecureToken,
+  importQuestionBankFromJson,
+  isValidHttpsUrl,
+  parseQuestionBankCsv,
+  safeJsonParse,
+  validateQuestionBank,
+  type AssetRef,
+  type Question,
+  type QuestionBank,
+  type QuestionType,
+} from "@quiz-platform/shared";
+import { type QuizDb, processImageUpload } from "../../storage/quizDb.js";
+
+export interface QuestionEditorProps {
+  db: QuizDb;
+  banks: QuestionBank[];
+  selectedBankId: string | null;
+  onSelectBank: (bankId: string) => void;
+  onBanksChanged: (nextBanks: QuestionBank[], selectId?: string) => void;
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}_${generateSecureToken(16).slice(0, 10)}`;
+}
+
+export function createStarterQuestion(type: QuestionType = "MULTIPLE_CHOICE"): Question {
+  const id = makeId("q");
+  switch (type) {
+    case "MULTIPLE_CHOICE": {
+      const o1 = makeId("opt");
+      const o2 = makeId("opt");
+      return {
+        id,
+        type,
+        prompt: "",
+        options: [
+          { id: o1, text: "" },
+          { id: o2, text: "" },
+        ],
+        correctOptionId: o1,
+      };
+    }
+    case "IMAGE_BASED": {
+      const o1 = makeId("opt");
+      const o2 = makeId("opt");
+      return {
+        id,
+        type,
+        prompt: "",
+        image: { url: "https://example.com/image.jpg" },
+        options: [
+          { id: o1, text: "" },
+          { id: o2, text: "" },
+        ],
+        correctOptionId: o1,
+      };
+    }
+    case "TRUE_FALSE":
+      return {
+        id,
+        type,
+        prompt: "",
+        trueLabel: "True",
+        falseLabel: "False",
+        correctValue: true,
+      };
+    case "FILL_IN_THE_BLANK":
+      return {
+        id,
+        type,
+        prompt: "",
+        acceptedAnswers: [""],
+        caseSensitive: false,
+        trimWhitespace: true,
+        collapseInternalWhitespace: true,
+        placeholder: "",
+      };
+    case "ORDERING": {
+      const i1 = makeId("item");
+      const i2 = makeId("item");
+      return {
+        id,
+        type,
+        prompt: "",
+        items: [
+          { id: i1, label: "" },
+          { id: i2, label: "" },
+        ],
+        correctOrderIds: [i1, i2],
+      };
+    }
+    case "NUMERIC":
+      return {
+        id,
+        type,
+        prompt: "",
+        targetValue: 0,
+        tolerance: 0,
+      };
+  }
+}
+
+export function createEmptyBank(): QuestionBank {
+  const now = Date.now();
+  return {
+    id: makeId("bank"),
+    schemaVersion: SCHEMA_VERSION,
+    title: "New Quiz Sheet",
+    questions: [createStarterQuestion("MULTIPLE_CHOICE")],
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+}
+
+function downloadTextFile(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function QuestionEditor({
+  db,
+  banks,
+  selectedBankId,
+  onSelectBank,
+  onBanksChanged,
+}: QuestionEditorProps) {
+  const activeBank = banks.find((b) => b.id === selectedBankId) ?? banks[0] ?? null;
+  const [draft, setDraft] = useState<QuestionBank>(() =>
+    activeBank ? (JSON.parse(JSON.stringify(activeBank)) as QuestionBank) : createEmptyBank()
+  );
+  const [draftSourceId, setDraftSourceId] = useState<string | null>(activeBank?.id ?? null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvTitle, setCsvTitle] = useState("Imported CSV Quiz");
+  const [csvResult, setCsvResult] = useState<CsvParseResult | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
+
+  if (activeBank && activeBank.id !== draftSourceId) {
+    setDraft(JSON.parse(JSON.stringify(activeBank)) as QuestionBank);
+    setDraftSourceId(activeBank.id);
+    setErrors([]);
+    setNotice(null);
+  }
+
+  const templateHref = `${import.meta.env.BASE_URL || "/"}question-bank.template.csv`;
+
+  const handleCreateNewBank = () => {
+    const fresh = createEmptyBank();
+    setDraft(fresh);
+    setDraftSourceId(fresh.id);
+    setErrors([]);
+    setNotice("Editing a new unsaved question sheet. Save when ready.");
+  };
+
+  const handleSave = async () => {
+    setErrors([]);
+    setNotice(null);
+    const candidate: QuestionBank = {
+      ...draft,
+      updatedAtMs: Date.now(),
+    };
+    const res = validateQuestionBank(candidate, 1);
+    if (!res.valid) {
+      setErrors(res.errors);
+      return;
+    }
+    await db.saveQuestionBank(res.bank);
+    const next = await db.listQuestionBanks();
+    setDraft(res.bank);
+    setDraftSourceId(res.bank.id);
+    onBanksChanged(next, res.bank.id);
+    setNotice("Question sheet saved to this browser (IndexedDB).");
+  };
+
+  const handleDeleteBank = async () => {
+    if (!activeBank) return;
+    await db.deleteQuestionBank(activeBank.id);
+    const next = await db.listQuestionBanks();
+    onBanksChanged(next, next[0]?.id);
+    if (next[0]) {
+      setDraft(JSON.parse(JSON.stringify(next[0])) as QuestionBank);
+      setDraftSourceId(next[0].id);
+    } else {
+      const fresh = createEmptyBank();
+      setDraft(fresh);
+      setDraftSourceId(fresh.id);
+    }
+    setNotice("Deleted question sheet.");
+  };
+
+  const updateQuestion = (index: number, nextQ: Question) => {
+    const nextQuestions = [...draft.questions];
+    nextQuestions[index] = nextQ;
+    setDraft({ ...draft, questions: nextQuestions });
+  };
+
+  const changeQuestionType = (index: number, nextType: QuestionType) => {
+    const prev = draft.questions[index];
+    const fresh = createStarterQuestion(nextType);
+    if (prev) {
+      fresh.id = prev.id;
+      fresh.prompt = prev.prompt;
+      fresh.explanation = prev.explanation;
+      fresh.imageAlt = prev.imageAlt;
+      if (prev.image && nextType !== "IMAGE_BASED") {
+        fresh.image = prev.image;
+      } else if (prev.image && nextType === "IMAGE_BASED") {
+        fresh.image = prev.image;
+      }
+    }
+    updateQuestion(index, fresh);
+  };
+
+  const handleImageUpload = async (index: number, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const asset = await processImageUpload(file);
+      await db.saveAsset(asset);
+      const q = draft.questions[index];
+      if (!q) return;
+      updateQuestion(index, { ...q, image: { assetId: asset.assetId } });
+      setNotice(`Uploaded ${asset.mimeType} (${Math.round(asset.byteLength / 1024)} KB).`);
+      setErrors([]);
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : "Failed to process image upload."]);
+    }
+  };
+
+  const handleExportJson = () => {
+    const res = validateQuestionBank(draft, 1);
+    if (!res.valid) {
+      setErrors(res.errors);
+      return;
+    }
+    downloadTextFile(
+      `${res.bank.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "quiz-bank"}.json`,
+      JSON.stringify(res.bank, null, 2),
+      "application/json"
+    );
+  };
+
+  const handleImportJson = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = safeJsonParse(text, 2 * 1024 * 1024);
+      if (parsed === null) {
+        setErrors(["Invalid or oversized JSON file."]);
+        return;
+      }
+      const imported = importQuestionBankFromJson(parsed);
+      if (!imported.valid) {
+        setErrors(imported.errors);
+        return;
+      }
+      await db.saveQuestionBank(imported.bank);
+      const next = await db.listQuestionBanks();
+      setDraft(imported.bank);
+      setDraftSourceId(imported.bank.id);
+      onBanksChanged(next, imported.bank.id);
+      setErrors([]);
+      setNotice(`Imported "${imported.bank.title}" with fresh option/item IDs.`);
+    } catch (err) {
+      setErrors([err instanceof Error ? err.message : "Failed to import JSON."]);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const res = validateQuestionBank(draft, 1);
+    if (!res.valid) {
+      setErrors(res.errors);
+      return;
+    }
+    const csv = exportQuestionBankToCsv(res.bank);
+    downloadTextFile(
+      `${res.bank.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "quiz-bank"}.csv`,
+      csv,
+      "text/csv;charset=utf-8"
+    );
+  };
+
+  const handleCsvFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    setCsvError(null);
+    setCsvResult(null);
+    if (!file) return;
+    if (file.size > MAX_CSV_BYTES) {
+      setCsvError("CSV file exceeds 1 MB limit.");
+      return;
+    }
+    const text = await file.text();
+    const parsed = parseQuestionBankCsv(text);
+    setCsvResult(parsed);
+    const stem = file.name.replace(/\.csv$/i, "").trim();
+    if (stem) setCsvTitle(stem);
+  };
+
+  const handleCommitCsvImport = async (allowPartial: boolean) => {
+    if (!csvResult || csvResult.questions.length === 0) return;
+    if (!allowPartial && csvResult.errors.length > 0) return;
+    const bank = buildQuestionBankFromCsv(csvTitle, csvResult.questions);
+    const check = validateQuestionBank(bank, 1);
+    if (!check.valid) {
+      setCsvError(check.errors.join("; "));
+      return;
+    }
+    await db.saveQuestionBank(check.bank);
+    const next = await db.listQuestionBanks();
+    setDraft(check.bank);
+    setDraftSourceId(check.bank.id);
+    onBanksChanged(next, check.bank.id);
+    setCsvModalOpen(false);
+    setCsvResult(null);
+    setErrors([]);
+    setNotice(`Imported ${check.bank.questions.length} question(s) from CSV.`);
+  };
+
+  return (
+    <div className="card">
+      <div className="row-between" style={{ marginBottom: 12 }}>
+        <div>
+          <h2 style={{ margin: 0 }}>Question Sheet Editor</h2>
+          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+            Questions and answers only — points, time limits, and mode rules live in their own tabs.
+          </p>
+        </div>
+        <div className="row">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleCreateNewBank}>
+            + New Sheet
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
+            Import CSV
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
+            Export CSV
+          </button>
+          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+            Import JSON
+            <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
+          </label>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
+            Export JSON
+          </button>
+        </div>
+      </div>
+
+      <div className="banner-info">
+        Quizzes are saved on this device only (IndexedDB). Clearing <strong>site data</strong> removes them; use Export JSON or CSV for backups.
+      </div>
+
+      {errors.length > 0 && (
+        <div className="banner-error" role="alert">
+          <strong>Cannot save invalid sheet:</strong>
+          <ul style={{ margin: "6px 0 0 18px" }}>
+            {errors.map((err, i) => (
+              <li key={i}>{err}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {notice && <div className="banner-info">{notice}</div>}
+
+      <div className="row" style={{ marginBottom: 14 }}>
+        <div className="field" style={{ flex: "1 1 220px", marginBottom: 0 }}>
+          <label htmlFor="saved-bank-select">Saved Sheets</label>
+          <select
+            id="saved-bank-select"
+            value={activeBank?.id ?? ""}
+            onChange={(e) => {
+              onSelectBank(e.target.value);
+              const found = banks.find((b) => b.id === e.target.value);
+              if (found) {
+                setDraft(JSON.parse(JSON.stringify(found)) as QuestionBank);
+                setDraftSourceId(found.id);
+              }
+            }}
+          >
+            {banks.length === 0 && <option value="">(Unsaved Sheet)</option>}
+            {banks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title} ({b.questions.length} Qs)
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field" style={{ flex: "2 1 280px", marginBottom: 0 }}>
+          <label htmlFor="bank-title-input">Sheet Title</label>
+          <input
+            id="bank-title-input"
+            type="text"
+            value={draft.title}
+            maxLength={200}
+            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+          />
+        </div>
+      </div>
+
+      {draft.questions.map((q, idx) => (
+        <div key={q.id} className="card-subtle" style={{ marginBottom: 14 }}>
+          <div className="row-between" style={{ marginBottom: 10 }}>
+            <strong>Question {idx + 1}</strong>
+            <div className="row">
+              <select
+                aria-label={`Question ${idx + 1} type`}
+                value={q.type}
+                onChange={(e) => changeQuestionType(idx, e.target.value as QuestionType)}
+              >
+                <option value="MULTIPLE_CHOICE">Multiple Choice</option>
+                <option value="IMAGE_BASED">Image Based</option>
+                <option value="TRUE_FALSE">True / False</option>
+                <option value="FILL_IN_THE_BLANK">Fill in the Blank</option>
+                <option value="ORDERING">Ordering</option>
+                <option value="NUMERIC">Numeric</option>
+              </select>
+              {draft.questions.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      questions: draft.questions.filter((_, i) => i !== idx),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="field">
+            <label>Prompt</label>
+            <input
+              type="text"
+              value={q.prompt}
+              maxLength={1000}
+              placeholder="Enter question prompt..."
+              onChange={(e) => updateQuestion(idx, { ...q, prompt: e.target.value })}
+            />
+          </div>
+
+          <div className="row" style={{ marginBottom: 10 }}>
+            <div className="field" style={{ flex: "2 1 240px", marginBottom: 0 }}>
+              <label>Image URL (https:// only{q.type === "IMAGE_BASED" ? ", required" : ", optional"})</label>
+              <input
+                type="url"
+                value={q.image && "url" in q.image ? q.image.url ?? "" : ""}
+                placeholder="https://..."
+                onChange={(e) => {
+                  const val = e.target.value.trim();
+                  if (!val) {
+                    if (q.type !== "IMAGE_BASED") {
+                      const next = { ...q };
+                      delete next.image;
+                      updateQuestion(idx, next);
+                    }
+                    return;
+                  }
+                  const imageRef: AssetRef = { url: val };
+                  if (!isValidHttpsUrl(val)) {
+                    setErrors(["Image URL must start with https://"]);
+                  } else {
+                    setErrors([]);
+                  }
+                  updateQuestion(idx, { ...q, image: imageRef });
+                }}
+              />
+            </div>
+            <div className="field" style={{ flex: "1 1 160px", marginBottom: 0 }}>
+              <label>Or Upload Image (JPEG/PNG/WebP)</label>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleImageUpload(idx, e)} />
+            </div>
+          </div>
+
+          <div className="row" style={{ marginBottom: 10 }}>
+            <div className="field" style={{ flex: "1 1 200px", marginBottom: 0 }}>
+              <label>Image Alt Text</label>
+              <input
+                type="text"
+                value={q.imageAlt ?? ""}
+                maxLength={300}
+                onChange={(e) => updateQuestion(idx, { ...q, imageAlt: e.target.value || undefined })}
+              />
+            </div>
+            <div className="field" style={{ flex: "2 1 260px", marginBottom: 0 }}>
+              <label>Explanation (shown on reveal)</label>
+              <input
+                type="text"
+                value={q.explanation ?? ""}
+                maxLength={2000}
+                onChange={(e) => updateQuestion(idx, { ...q, explanation: e.target.value || undefined })}
+              />
+            </div>
+          </div>
+
+          {(q.type === "MULTIPLE_CHOICE" || q.type === "IMAGE_BASED") && (
+            <div>
+              <strong style={{ display: "block", marginBottom: 6 }}>Options (2–6)</strong>
+              {q.options.map((opt, optIdx) => (
+                <div key={opt.id} className="row" style={{ marginBottom: 6 }}>
+                  <input
+                    type="radio"
+                    name={`correct-${q.id}`}
+                    checked={q.correctOptionId === opt.id}
+                    onChange={() => updateQuestion(idx, { ...q, correctOptionId: opt.id })}
+                    aria-label={`Mark option ${optIdx + 1} correct`}
+                  />
+                  <input
+                    type="text"
+                    style={{ flex: 1, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
+                    value={opt.text}
+                    maxLength={200}
+                    placeholder={`Option ${optIdx + 1}`}
+                    onChange={(e) => {
+                      const opts = [...q.options];
+                      opts[optIdx] = { ...opt, text: e.target.value };
+                      updateQuestion(idx, { ...q, options: opts });
+                    }}
+                  />
+                  {q.options.length > 2 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        const opts = q.options.filter((_, i) => i !== optIdx);
+                        const correctOptionId =
+                          q.correctOptionId === opt.id ? opts[0]!.id : q.correctOptionId;
+                        updateQuestion(idx, { ...q, options: opts, correctOptionId });
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              {q.options.length < 6 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    updateQuestion(idx, {
+                      ...q,
+                      options: [...q.options, { id: makeId("opt"), text: "" }],
+                    })
+                  }
+                >
+                  + Add Option
+                </button>
+              )}
+            </div>
+          )}
+
+          {q.type === "TRUE_FALSE" && (
+            <div className="row">
+              <div className="field" style={{ flex: 1 }}>
+                <label>True Label</label>
+                <input
+                  type="text"
+                  value={q.trueLabel}
+                  onChange={(e) => updateQuestion(idx, { ...q, trueLabel: e.target.value })}
+                />
+              </div>
+              <div className="field" style={{ flex: 1 }}>
+                <label>False Label</label>
+                <input
+                  type="text"
+                  value={q.falseLabel}
+                  onChange={(e) => updateQuestion(idx, { ...q, falseLabel: e.target.value })}
+                />
+              </div>
+              <div className="field" style={{ flex: 1 }}>
+                <label>Correct Answer</label>
+                <select
+                  value={String(q.correctValue)}
+                  onChange={(e) =>
+                    updateQuestion(idx, { ...q, correctValue: e.target.value === "true" })
+                  }
+                >
+                  <option value="true">{q.trueLabel || "True"}</option>
+                  <option value="false">{q.falseLabel || "False"}</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {q.type === "FILL_IN_THE_BLANK" && (
+            <div>
+              <div className="field">
+                <label>Accepted Answers (separated by |)</label>
+                <input
+                  type="text"
+                  value={q.acceptedAnswers.join("|")}
+                  placeholder="Paris|paris"
+                  onChange={(e) =>
+                    updateQuestion(idx, {
+                      ...q,
+                      acceptedAnswers: e.target.value.split("|"),
+                    })
+                  }
+                />
+              </div>
+              <div className="row">
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={q.caseSensitive}
+                    onChange={(e) =>
+                      updateQuestion(idx, { ...q, caseSensitive: e.target.checked })
+                    }
+                  />
+                  Case sensitive
+                </label>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={q.trimWhitespace}
+                    onChange={(e) =>
+                      updateQuestion(idx, { ...q, trimWhitespace: e.target.checked })
+                    }
+                  />
+                  Trim whitespace
+                </label>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={q.collapseInternalWhitespace}
+                    onChange={(e) =>
+                      updateQuestion(idx, {
+                        ...q,
+                        collapseInternalWhitespace: e.target.checked,
+                      })
+                    }
+                  />
+                  Collapse spaces
+                </label>
+              </div>
+            </div>
+          )}
+
+          {q.type === "ORDERING" && (
+            <div>
+              <strong style={{ display: "block", marginBottom: 6 }}>
+                Items in Correct Order (top to bottom; shuffled when shown to players)
+              </strong>
+              {q.items.map((item, itemIdx) => (
+                <div key={item.id} className="row" style={{ marginBottom: 6 }}>
+                  <span className="pill">{itemIdx + 1}</span>
+                  <input
+                    type="text"
+                    style={{ flex: 1, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
+                    value={item.label}
+                    maxLength={200}
+                    onChange={(e) => {
+                      const items = [...q.items];
+                      items[itemIdx] = { ...item, label: e.target.value };
+                      updateQuestion(idx, {
+                        ...q,
+                        items,
+                        correctOrderIds: items.map((x) => x.id),
+                      });
+                    }}
+                  />
+                  {q.items.length > 2 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        const items = q.items.filter((_, i) => i !== itemIdx);
+                        updateQuestion(idx, {
+                          ...q,
+                          items,
+                          correctOrderIds: items.map((x) => x.id),
+                        });
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              {q.items.length < 6 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    const nextItems = [...q.items, { id: makeId("item"), label: "" }];
+                    updateQuestion(idx, {
+                      ...q,
+                      items: nextItems,
+                      correctOrderIds: nextItems.map((x) => x.id),
+                    });
+                  }}
+                >
+                  + Add Item
+                </button>
+              )}
+            </div>
+          )}
+
+          {q.type === "NUMERIC" && (
+            <div className="row">
+              <div className="field" style={{ flex: 1 }}>
+                <label>Target Value</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={q.targetValue}
+                  onChange={(e) =>
+                    updateQuestion(idx, { ...q, targetValue: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="field" style={{ flex: 1 }}>
+                <label>Tolerance (±)</label>
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  value={q.tolerance}
+                  onChange={(e) =>
+                    updateQuestion(idx, { ...q, tolerance: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="field" style={{ flex: 1 }}>
+                <label>Unit (optional)</label>
+                <input
+                  type="text"
+                  value={q.unit ?? ""}
+                  maxLength={50}
+                  onChange={(e) =>
+                    updateQuestion(idx, { ...q, unit: e.target.value || undefined })
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      <div className="row-between">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() =>
+            setDraft({
+              ...draft,
+              questions: [...draft.questions, createStarterQuestion("MULTIPLE_CHOICE")],
+            })
+          }
+        >
+          + Add Question
+        </button>
+        <div className="row">
+          {activeBank && (
+            <button type="button" className="btn btn-danger" onClick={handleDeleteBank}>
+              Delete Sheet
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={handleSave}>
+            Save Question Sheet
+          </button>
+        </div>
+      </div>
+
+      {csvModalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Import Question CSV">
+          <div className="modal-panel">
+            <div className="row-between" style={{ marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Import Question Bank CSV</h3>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setCsvModalOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+            <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
+              Upload a UTF-8 <code>.csv</code> file (max 1 MB, 200 questions). Need the column format?{" "}
+              <a href={templateHref} download="question-bank.template.csv">
+                Download CSV template
+              </a>
+            </p>
+            <div className="row" style={{ marginBottom: 12 }}>
+              <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor="csv-title-input">Imported Sheet Title</label>
+                <input
+                  id="csv-title-input"
+                  type="text"
+                  value={csvTitle}
+                  onChange={(e) => setCsvTitle(e.target.value)}
+                />
+              </div>
+              <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor="csv-file-input">Choose .csv File</label>
+                <input id="csv-file-input" type="file" accept=".csv,text/csv" onChange={handleCsvFileSelected} />
+              </div>
+            </div>
+
+            {csvError && <div className="banner-error">{csvError}</div>}
+
+            {csvResult && (
+              <div>
+                <p>
+                  Parsed <strong>{csvResult.questions.length}</strong> valid row(s) out of{" "}
+                  <strong>{csvResult.totalDataRows}</strong> data row(s).
+                </p>
+
+                {csvResult.errors.length > 0 && (
+                  <div className="banner-error">
+                    <strong>Validation Errors ({csvResult.errors.length}):</strong>
+                    <ul style={{ margin: "6px 0 0 18px", maxHeight: 160, overflowY: "auto" }}>
+                      {csvResult.errors.map((err, idx) => (
+                        <li key={idx}>
+                          Row {err.row} ({err.field}): {err.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {csvResult.questions.length > 0 && (
+                  <div className="table-scroll" style={{ maxHeight: 220, marginBottom: 12 }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Type</th>
+                          <th>Prompt</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {csvResult.questions.map((q, idx) => (
+                          <tr key={q.id}>
+                            <td>{idx + 1}</td>
+                            <td>{q.type}</td>
+                            <td>{q.prompt}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  {csvResult.errors.length === 0 ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void handleCommitCsvImport(false)}
+                    >
+                      Import {csvResult.questions.length} Questions
+                    </button>
+                  ) : (
+                    csvResult.questions.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        onClick={() => void handleCommitCsvImport(true)}
+                      >
+                        Import {csvResult.questions.length} Valid Rows and Skip Errors
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

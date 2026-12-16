@@ -22,7 +22,7 @@ todos:
     status: in_progress
   - id: csv-import
     content: shared/csvBank.ts template, parse/validate 6 types, QuestionEditor upload window, tests (incl. formula cells)
-    status: in_progress
+    status: completed
   - id: public-internet
     content: "Public-ready: Metered TURN, always-on Render, CORS/CSP, OG/privacy, CREATE_ROOM limits, cellular smoke test"
     status: pending
