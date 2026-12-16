@@ -1,0 +1,33 @@
+# Build Progress
+
+Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_platform_build_de57fa52.plan.md` so work can resume cleanly from the first incomplete step.
+
+| Step | Description | Status | Commit |
+| --- | --- | --- | --- |
+| 0.1 | Workspace scaffold, configs, CI/Render stubs, README, smoke tests | passed | pending commit |
+| 1.1 | `shared/types.ts` | in_progress | - |
+| 1.2 | `shared/timerSync.ts` | pending | - |
+| 1.3 | `shared/protocol.ts` | pending | - |
+| 1.4 | `shared/scoring.ts` | pending | - |
+| 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | pending | - |
+| 1.6 | `shared/report.ts` & `shared/csvBank.ts` | pending | - |
+| 2.1 | `signaling-server/roomStore.ts` | pending | - |
+| 2.2 | `signaling-server/iceConfig.ts` | pending | - |
+| 2.3 | `signaling-server/server.ts` | pending | - |
+| 2.4 | `client/src/storage/quizDb.ts` | pending | - |
+| 3.1 | `client/src/network/signalingClient.ts` | pending | - |
+| 3.2 | `client/src/network/hostPeerManager.ts` | pending | - |
+| 3.3 | `client/src/network/playerPeerClient.ts` | pending | - |
+| 4.1 | `client/src/engine/hostGameEngine.ts` | pending | - |
+| 4.2 | `client/src/engine/playerStateStore.ts` | pending | - |
+| 4.3 | `client/src/ads/adManager.ts` | pending | - |
+| 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | pending | - |
+| 5.2 | `ReportView.tsx` | pending | - |
+| 5.3 | `HostStage.tsx` | pending | - |
+| 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | pending | - |
+| 5.5 | Load test (`tests/load/`), metrics, final DoD report | pending | - |
+
+### Step 0.1 Details (Passed)
+- **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
+- **Exports:** `SHARED_WORKSPACE_READY` (`@quiz-platform/shared`), `isSignalingScaffoldReady` (`@quiz-platform/signaling-server`), `App` (`@quiz-platform/client`)
+- **Verification:** `npm run typecheck`, `npm test` (3/3 files, 3/3 tests), and `npm run build` all passed.

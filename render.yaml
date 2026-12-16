@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: quiz-platform-signaling
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server
+    startCommand: npm run start -w @quiz-platform/signaling-server
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        sync: false
+      - key: METERED_APP_NAME
+        sync: false
+      - key: METERED_TURN_API_KEY
+        sync: false
+      - key: METERED_TURN_REGION
+        sync: false
