@@ -22,8 +22,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 4.2 | `client/src/engine/playerStateStore.ts` | passed | committed |
 | 4.3 | `client/src/ads/adManager.ts` | passed | committed |
 | 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | passed | committed |
-| 5.2 | `ReportView.tsx` | in_progress | - |
-| 5.3 | `HostStage.tsx` | pending | - |
+| 5.2 | `ReportView.tsx` | passed | committed |
+| 5.3 | `HostStage.tsx` | in_progress | - |
 | 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | pending | - |
 | 5.5 | Load test (`tests/load/`), metrics, final DoD report | pending | - |
 
@@ -116,3 +116,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/public/question-bank.template.csv`, `client/src/ui/theme.css`, `client/src/ui/host/QuestionEditor.tsx`, `client/src/ui/host/ScoringEditor.tsx`, `client/src/ui/host/ModeEditor.tsx`, `client/src/ui/host/editors.test.tsx`, `client/package.json`, `package-lock.json`
 - **Exports:** `QuestionEditor`, `ScoringEditor`, `ModeEditor`, `createEmptyBank`, `createStarterQuestion`
 - **Verification:** `npm run typecheck` and `npm test` passed (`editors.test.tsx` verified invalid sheet save prevention, CSV template download, and strict separation between question sheets, scoring profiles, and mode settings).
+
+### Step 5.2 Details (Passed)
+- **Files:** `client/src/ui/shared/ReportView.tsx`, `client/src/ui/shared/ReportView.test.tsx`
+- **Exports:** `ReportView`
+- **Verification:** `npm run typecheck` and `npm test` passed (`ReportView.test.tsx` verified rendering all contestants including disconnected players and nickname filtering).
