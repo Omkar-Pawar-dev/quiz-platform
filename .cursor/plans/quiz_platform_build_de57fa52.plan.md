@@ -7,10 +7,10 @@ todos:
     status: completed
   - id: shared-core
     content: "Steps 1.1–1.6 in shared/: types, timerSync, protocol, scoring, modes/classic, report + tests"
-    status: in_progress
+    status: completed
   - id: server-db
     content: Steps 2.1–2.3 in signaling-server/; 2.4 quizDb in client/storage + tests
-    status: pending
+    status: in_progress
   - id: network
     content: Steps 3.1–3.3 in client/src/network + tests
     status: pending
@@ -22,7 +22,7 @@ todos:
     status: pending
   - id: csv-import
     content: shared/csvBank.ts template, parse/validate 6 types, QuestionEditor upload window, tests (incl. formula cells)
-    status: pending
+    status: in_progress
   - id: public-internet
     content: "Public-ready: Metered TURN, always-on Render, CORS/CSP, OG/privacy, CREATE_ROOM limits, cellular smoke test"
     status: pending
