@@ -246,6 +246,7 @@ export interface RoundState {
   startedAtMs: number;
   endsAtMs: number;
   lateGraceMs: number;
+  nowMs?: number;
   players: PlayerRecord[];
   submissionsByPlayerId: Record<string, SubmissionRecord>;
 }

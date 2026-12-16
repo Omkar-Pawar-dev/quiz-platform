@@ -1,0 +1,118 @@
+import {
+  MAX_ID_LEN,
+  hasDangerousKeys,
+  isFiniteNumber,
+  isNonEmptyString,
+  isPlainObject,
+} from "../protocol.js";
+import { SCHEMA_VERSION, type ClassicModeOptions, type ModeSettings } from "../types.js";
+import { classicMode } from "./classic.js";
+import type { QuizMode } from "./types.js";
+
+const MODE_REGISTRY: Record<string, QuizMode<unknown>> = {
+  [classicMode.id]: classicMode as QuizMode<unknown>,
+};
+
+export function getQuizMode(modeId: string): QuizMode<unknown> | null {
+  if (!Object.prototype.hasOwnProperty.call(MODE_REGISTRY, modeId)) {
+    return null;
+  }
+  return MODE_REGISTRY[modeId] ?? null;
+}
+
+export function listQuizModes(): QuizMode<unknown>[] {
+  return Object.values(MODE_REGISTRY);
+}
+
+export function createDefaultModeSettings(
+  id = "default-mode",
+  nowMs = Date.now()
+): ModeSettings<ClassicModeOptions> {
+  return {
+    id,
+    schemaVersion: SCHEMA_VERSION,
+    name: "Classic 30s",
+    modeId: classicMode.id,
+    timeLimitSec: 30,
+    perQuestionTimeLimitSec: {},
+    introMs: 3000,
+    lateGraceMs: 500,
+    options: { ...classicMode.defaultSettings },
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs,
+  };
+}
+
+export function validateModeSettings(
+  input: unknown
+): { valid: true; settings: ModeSettings<unknown> } | { valid: false; errors: string[] } {
+  const errors: string[] = [];
+  if (!isPlainObject(input) || hasDangerousKeys(input)) {
+    return { valid: false, errors: ["ModeSettings must be a plain object."] };
+  }
+  if (input.schemaVersion !== SCHEMA_VERSION) {
+    errors.push(`schemaVersion must be ${SCHEMA_VERSION}.`);
+  }
+  if (!isNonEmptyString(input.id, MAX_ID_LEN)) {
+    errors.push("Mode settings id is required.");
+  }
+  if (!isNonEmptyString(input.name, 100)) {
+    errors.push("Mode settings name is required.");
+  }
+  const mode = typeof input.modeId === "string" ? getQuizMode(input.modeId) : null;
+  if (!mode) {
+    errors.push("Unknown modeId.");
+  }
+  if (!isFiniteNumber(input.timeLimitSec) || input.timeLimitSec < 5 || input.timeLimitSec > 300) {
+    errors.push("timeLimitSec must be between 5 and 300.");
+  }
+  const perQuestionTimeLimitSec: Record<string, number> = {};
+  if (input.perQuestionTimeLimitSec !== undefined) {
+    if (!isPlainObject(input.perQuestionTimeLimitSec)) {
+      errors.push("perQuestionTimeLimitSec must be an object.");
+    } else {
+      for (const [qId, sec] of Object.entries(input.perQuestionTimeLimitSec)) {
+        if (!isNonEmptyString(qId, MAX_ID_LEN) || !isFiniteNumber(sec) || sec < 5 || sec > 300) {
+          errors.push(`Time override for ${qId} must be between 5 and 300 seconds.`);
+        } else {
+          perQuestionTimeLimitSec[qId] = sec;
+        }
+      }
+    }
+  }
+  if (!isFiniteNumber(input.introMs) || input.introMs < 0 || input.introMs > 30_000) {
+    errors.push("introMs must be between 0 and 30000.");
+  }
+  if (!isFiniteNumber(input.lateGraceMs) || input.lateGraceMs < 0 || input.lateGraceMs > 10_000) {
+    errors.push("lateGraceMs must be between 0 and 10000.");
+  }
+  let validatedOptions: unknown = null;
+  if (mode) {
+    validatedOptions = mode.validateSettings(input.options ?? {});
+    if (validatedOptions === null) {
+      errors.push(`Invalid options for mode ${mode.id}.`);
+    }
+  }
+  if (!isFiniteNumber(input.createdAtMs) || !isFiniteNumber(input.updatedAtMs)) {
+    errors.push("createdAtMs and updatedAtMs must be finite numbers.");
+  }
+  if (errors.length > 0 || !mode) {
+    return { valid: false, errors };
+  }
+  return {
+    valid: true,
+    settings: {
+      id: input.id as string,
+      schemaVersion: SCHEMA_VERSION,
+      name: input.name as string,
+      modeId: mode.id,
+      timeLimitSec: input.timeLimitSec as number,
+      perQuestionTimeLimitSec,
+      introMs: input.introMs as number,
+      lateGraceMs: input.lateGraceMs as number,
+      options: validatedOptions,
+      createdAtMs: input.createdAtMs as number,
+      updatedAtMs: input.updatedAtMs as number,
+    },
+  };
+}
