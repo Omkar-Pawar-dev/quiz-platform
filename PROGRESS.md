@@ -8,8 +8,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 1.1 | `shared/types.ts` | passed | committed |
 | 1.2 | `shared/timerSync.ts` | passed | committed |
 | 1.3 | `shared/protocol.ts` | passed | committed |
-| 1.4 | `shared/scoring.ts` | in_progress | - |
-| 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | pending | - |
+| 1.4 | `shared/scoring.ts` | passed | committed |
+| 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | in_progress | - |
 | 1.6 | `shared/report.ts` & `shared/csvBank.ts` | pending | - |
 | 2.1 | `signaling-server/roomStore.ts` | pending | - |
 | 2.2 | `signaling-server/iceConfig.ts` | pending | - |
@@ -46,3 +46,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `shared/protocol.ts`, `shared/protocol.test.ts`, `shared/index.ts`
 - **Exports:** `MAX_PLAYERS`, `MAX_PENDING_SETUPS`, `MAX_MESSAGE_BYTES`, `BUFFERED_AMOUNT_PAUSE_BYTES`, `DATA_CHANNEL_LABEL`, `ROOM_CODE_ALPHABET`, `HOST_GRACE_MS`, `WS_HEARTBEAT_INTERVAL_MS`, `WS_HEARTBEAT_TIMEOUT_MS`, `safeJsonParse`, `serializeBoundedMessage`, `generateRoomCode`, `isValidRoomCode`, `normalizeRoomCode`, `generateSecureToken`, `timingSafeEqualStrings`, `sanitizeNickname`, `isValidHttpsUrl`, `validateAssetRef`, `validateAnswerPayload`, `validateSignalingMessage`, `parseSignalingMessage`, `validateDataChannelMessage`, `parseDataChannelMessage`
 - **Verification:** `npm run typecheck` and `npm test` passed (5 new security/protocol tests in `protocol.test.ts`).
+
+### Step 1.4 Details (Passed)
+- **Files:** `shared/scoring.ts`, `shared/scoring.test.ts`, `shared/index.ts`
+- **Exports:** `createDefaultScoringProfile`, `normalizeAnswerText`, `validateQuestion`, `validateQuestionBank`, `reassignQuestionIds`, `importQuestionBankFromJson`, `validateScoringProfile`, `shuffleOrderingItems`, `toPublicQuestion`, `isAnswerCorrect`, `resolveQuestionScoring`, `computeScorePoints`, `gradeRoundAnswers`, `buildQuestionReveal`, `rankLeaderboard`, `buildLeaderboardSync`
+- **Verification:** `npm run typecheck` and `npm test` passed (5 new tests in `scoring.test.ts`).
