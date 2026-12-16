@@ -5,8 +5,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Step | Description | Status | Commit |
 | --- | --- | --- | --- |
 | 0.1 | Workspace scaffold, configs, CI/Render stubs, README, smoke tests | passed | pending commit |
-| 1.1 | `shared/types.ts` | in_progress | - |
-| 1.2 | `shared/timerSync.ts` | pending | - |
+| 1.1 | `shared/types.ts` | passed | committed |
+| 1.2 | `shared/timerSync.ts` | in_progress | - |
 | 1.3 | `shared/protocol.ts` | pending | - |
 | 1.4 | `shared/scoring.ts` | pending | - |
 | 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | pending | - |
@@ -31,3 +31,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
 - **Exports:** `SHARED_WORKSPACE_READY` (`@quiz-platform/shared`), `isSignalingScaffoldReady` (`@quiz-platform/signaling-server`), `App` (`@quiz-platform/client`)
 - **Verification:** `npm run typecheck`, `npm test` (3/3 files, 3/3 tests), and `npm run build` all passed.
+
+### Step 1.1 Details (Passed)
+- **Files:** `shared/types.ts`, `shared/index.ts`
+- **Exports:** `SCHEMA_VERSION`, `GamePhase`, `QuestionType`, `AssetRef`, `ImageAssetRecord`, `Question`, `QuestionBank`, `PublicQuestion`, `AnswerPayload`, `ScoringProfile`, `ModeSettings`, `ClassicModeOptions`, `PlayerRecord`, `GradedQuestionOutcome`, `SubmissionRecord`, `RoundState`, `RoundInput`, `QuestionReveal`, `LeaderboardEntry`, `HostSessionSnapshot`, `SessionReport`, `IceServerConfig`, `IceServersResponse`
+- **Verification:** `npm run typecheck` and `npm test` passed.
