@@ -16,8 +16,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 2.3 | `signaling-server/server.ts` | passed | committed |
 | 2.4 | `client/src/storage/quizDb.ts` | passed | committed |
 | 3.1 | `client/src/network/signalingClient.ts` | passed | committed |
-| 3.2 | `client/src/network/hostPeerManager.ts` | in_progress | - |
-| 3.3 | `client/src/network/playerPeerClient.ts` | pending | - |
+| 3.2 | `client/src/network/hostPeerManager.ts` | passed | committed |
+| 3.3 | `client/src/network/playerPeerClient.ts` | in_progress | - |
 | 4.1 | `client/src/engine/hostGameEngine.ts` | pending | - |
 | 4.2 | `client/src/engine/playerStateStore.ts` | pending | - |
 | 4.3 | `client/src/ads/adManager.ts` | pending | - |
@@ -86,3 +86,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/network/signalingClient.ts`, `client/src/network/signalingClient.test.ts`
 - **Exports:** `SignalingClient`, `fetchIceServers`, `buildRtcConfiguration`, `getDefaultSignalingUrls`, `SignalingStatus`
 - **Verification:** `npm run typecheck` and `npm test` passed (`signalingClient.test.ts` verified backoff reconnect, permanent close handling, bad-frame ignoring, and ICE STUN fallback).
+
+### Step 3.2 Details (Passed)
+- **Files:** `client/src/network/hostPeerManager.ts`, `client/src/network/hostPeerManager.test.ts`
+- **Exports:** `HostPeerManager`, `PeerConnectionLike`, `DataChannelLike`
+- **Verification:** `npm run typecheck` and `npm test` passed (`hostPeerManager.test.ts` verified `MAX_PENDING_SETUPS=10` queuing, `bufferedAmount` slow-peer isolation, token mismatch rejection, and channel-bound player identity).
