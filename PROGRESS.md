@@ -12,8 +12,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 1.5 | `shared/modes/` (`types.ts`, `classic.ts`, `registry.ts`) | passed | committed |
 | 1.6 | `shared/report.ts` & `shared/csvBank.ts` | passed | committed |
 | 2.1 | `signaling-server/roomStore.ts` | passed | committed |
-| 2.2 | `signaling-server/iceConfig.ts` | in_progress | - |
-| 2.3 | `signaling-server/server.ts` | pending | - |
+| 2.2 | `signaling-server/iceConfig.ts` | passed | committed |
+| 2.3 | `signaling-server/server.ts` | in_progress | - |
 | 2.4 | `client/src/storage/quizDb.ts` | pending | - |
 | 3.1 | `client/src/network/signalingClient.ts` | pending | - |
 | 3.2 | `client/src/network/hostPeerManager.ts` | pending | - |
@@ -66,3 +66,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `signaling-server/roomStore.ts`, `signaling-server/roomStore.test.ts`
 - **Exports:** `RoomStore`, `RoomRecord`, `RoomPlayerEntry`, `RoomStoreResult`
 - **Verification:** `npm run typecheck` and `npm test` passed (`roomStore.test.ts` verified player 251 rejection, token mismatch rejection, nickname preservation on resume, host grace, reclaim, and expiry cleanup).
+
+### Step 2.2 Details (Passed)
+- **Files:** `signaling-server/iceConfig.ts`, `signaling-server/iceConfig.test.ts`
+- **Exports:** `IceConfigProvider`, `ICE_CACHE_TTL_MS`, `METERED_FETCH_TIMEOUT_MS`, `FALLBACK_STUN_SERVERS`
+- **Verification:** `npm run typecheck` and `npm test` passed (`iceConfig.test.ts` verified STUN fallback, 5-minute caching, and API key redaction on errors).
