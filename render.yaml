@@ -3,7 +3,7 @@ services:
     name: quiz-platform-signaling
     runtime: node
     plan: starter
-    buildCommand: npm ci && npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server
+    buildCommand: npm ci --include=dev && npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server
     startCommand: npm run start -w @quiz-platform/signaling-server
     healthCheckPath: /health
     autoDeploy: true

@@ -34,7 +34,7 @@ jobs:
 
       - name: Build shared and client
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: ${{ vars.VITE_BASE || format('/{0}/', github.event.repository.name) }}
           VITE_SIGNALING_HTTP_URL: ${{ vars.VITE_SIGNALING_HTTP_URL }}
           VITE_SIGNALING_WS_URL: ${{ vars.VITE_SIGNALING_WS_URL }}
         run: |
