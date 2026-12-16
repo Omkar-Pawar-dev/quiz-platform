@@ -19,8 +19,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 3.2 | `client/src/network/hostPeerManager.ts` | passed | committed |
 | 3.3 | `client/src/network/playerPeerClient.ts` | passed | committed |
 | 4.1 | `client/src/engine/hostGameEngine.ts` | passed | committed |
-| 4.2 | `client/src/engine/playerStateStore.ts` | in_progress | - |
-| 4.3 | `client/src/ads/adManager.ts` | pending | - |
+| 4.2 | `client/src/engine/playerStateStore.ts` | passed | committed |
+| 4.3 | `client/src/ads/adManager.ts` | in_progress | - |
 | 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | pending | - |
 | 5.2 | `ReportView.tsx` | pending | - |
 | 5.3 | `HostStage.tsx` | pending | - |
@@ -101,3 +101,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `shared/types.ts`, `client/src/engine/hostGameEngine.ts`, `client/src/engine/hostGameEngine.test.ts`
 - **Exports:** `HostGameEngine`, `HostEngineStateView`, `HostEngineTransport`
 - **Verification:** `npm run typecheck` and `npm test` passed (`hostGameEngine.test.ts` verified full state machine, per-answer persistence before ACK, duplicate rejection, mid-question snapshot recovery preserving deadline, classic early end, report saving, and Play Again reset).
+
+### Step 4.2 Details (Passed)
+- **Files:** `client/src/engine/playerStateStore.ts`, `client/src/engine/playerStateStore.test.ts`
+- **Exports:** `PlayerStateStore`, `PlayerStateSnapshot`, `IntroView`
+- **Verification:** `npm run typecheck` and `npm test` passed (`playerStateStore.test.ts` verified reconnect lock/timer preservation, unacknowledged submission unlock, and PNG asset chunk assembly with magic-byte validation).
