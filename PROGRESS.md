@@ -15,8 +15,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 2.2 | `signaling-server/iceConfig.ts` | passed | committed |
 | 2.3 | `signaling-server/server.ts` | passed | committed |
 | 2.4 | `client/src/storage/quizDb.ts` | passed | committed |
-| 3.1 | `client/src/network/signalingClient.ts` | in_progress | - |
-| 3.2 | `client/src/network/hostPeerManager.ts` | pending | - |
+| 3.1 | `client/src/network/signalingClient.ts` | passed | committed |
+| 3.2 | `client/src/network/hostPeerManager.ts` | in_progress | - |
 | 3.3 | `client/src/network/playerPeerClient.ts` | pending | - |
 | 4.1 | `client/src/engine/hostGameEngine.ts` | pending | - |
 | 4.2 | `client/src/engine/playerStateStore.ts` | pending | - |
@@ -81,3 +81,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/storage/quizDb.ts`, `client/src/storage/quizDb.test.ts`
 - **Exports:** `QuizDb`, `detectImageMimeFromBytes`, `validateImageAssetRecord`, `processImageUpload`, `uint8ToBase64`, `base64ToUint8`
 - **Verification:** `npm run typecheck` and `npm test` passed (`quizDb.test.ts` verified persistence across reloads, per-answer storage recovery, invalid sheet rejection, and SVG/magic-byte rejection).
+
+### Step 3.1 Details (Passed)
+- **Files:** `client/src/network/signalingClient.ts`, `client/src/network/signalingClient.test.ts`
+- **Exports:** `SignalingClient`, `fetchIceServers`, `buildRtcConfiguration`, `getDefaultSignalingUrls`, `SignalingStatus`
+- **Verification:** `npm run typecheck` and `npm test` passed (`signalingClient.test.ts` verified backoff reconnect, permanent close handling, bad-frame ignoring, and ICE STUN fallback).
