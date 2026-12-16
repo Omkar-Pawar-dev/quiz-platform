@@ -13,10 +13,10 @@ todos:
     status: completed
   - id: network
     content: Steps 3.1–3.3 in client/src/network + tests
-    status: in_progress
+    status: completed
   - id: engine-ads
     content: Steps 4.1–4.3 in client engine/ads + tests
-    status: pending
+    status: in_progress
   - id: ui
     content: Steps 5.1–5.4 Kahoot-like UI, CSV template + upload modal, landing, join-by-code, invite/QR; browser-verify
     status: pending

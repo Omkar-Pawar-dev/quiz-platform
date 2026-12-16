@@ -17,8 +17,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 2.4 | `client/src/storage/quizDb.ts` | passed | committed |
 | 3.1 | `client/src/network/signalingClient.ts` | passed | committed |
 | 3.2 | `client/src/network/hostPeerManager.ts` | passed | committed |
-| 3.3 | `client/src/network/playerPeerClient.ts` | in_progress | - |
-| 4.1 | `client/src/engine/hostGameEngine.ts` | pending | - |
+| 3.3 | `client/src/network/playerPeerClient.ts` | passed | committed |
+| 4.1 | `client/src/engine/hostGameEngine.ts` | in_progress | - |
 | 4.2 | `client/src/engine/playerStateStore.ts` | pending | - |
 | 4.3 | `client/src/ads/adManager.ts` | pending | - |
 | 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | pending | - |
@@ -91,3 +91,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/network/hostPeerManager.ts`, `client/src/network/hostPeerManager.test.ts`
 - **Exports:** `HostPeerManager`, `PeerConnectionLike`, `DataChannelLike`
 - **Verification:** `npm run typecheck` and `npm test` passed (`hostPeerManager.test.ts` verified `MAX_PENDING_SETUPS=10` queuing, `bufferedAmount` slow-peer isolation, token mismatch rejection, and channel-bound player identity).
+
+### Step 3.3 Details (Passed)
+- **Files:** `client/src/network/playerPeerClient.ts`, `client/src/network/playerPeerClient.test.ts`
+- **Exports:** `PlayerPeerClient`, `PlayerConnectionStatus`, `DATA_CHANNEL_LABEL`
+- **Verification:** `npm run typecheck` and `npm test` passed (`playerPeerClient.test.ts` verified pre-offer ICE buffering, `PLAYER_HELLO`, `PONG` clock offset estimation, and automatic `JOIN_ROOM` reconnect).
