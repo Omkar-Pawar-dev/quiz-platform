@@ -16,10 +16,10 @@ todos:
     status: completed
   - id: engine-ads
     content: Steps 4.1–4.3 in client engine/ads + tests
-    status: in_progress
+    status: completed
   - id: ui
     content: Steps 5.1–5.4 Kahoot-like UI, CSV template + upload modal, landing, join-by-code, invite/QR; browser-verify
-    status: pending
+    status: in_progress
   - id: csv-import
     content: shared/csvBank.ts template, parse/validate 6 types, QuestionEditor upload window, tests (incl. formula cells)
     status: in_progress

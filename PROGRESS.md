@@ -20,8 +20,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 3.3 | `client/src/network/playerPeerClient.ts` | passed | committed |
 | 4.1 | `client/src/engine/hostGameEngine.ts` | passed | committed |
 | 4.2 | `client/src/engine/playerStateStore.ts` | passed | committed |
-| 4.3 | `client/src/ads/adManager.ts` | in_progress | - |
-| 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | pending | - |
+| 4.3 | `client/src/ads/adManager.ts` | passed | committed |
+| 5.1 | Host editors (`QuestionEditor`, `ScoringEditor`, `ModeEditor`) + CSV modal | in_progress | - |
 | 5.2 | `ReportView.tsx` | pending | - |
 | 5.3 | `HostStage.tsx` | pending | - |
 | 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | pending | - |
@@ -106,3 +106,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Files:** `client/src/engine/playerStateStore.ts`, `client/src/engine/playerStateStore.test.ts`
 - **Exports:** `PlayerStateStore`, `PlayerStateSnapshot`, `IntroView`
 - **Verification:** `npm run typecheck` and `npm test` passed (`playerStateStore.test.ts` verified reconnect lock/timer preservation, unacknowledged submission unlock, and PNG asset chunk assembly with magic-byte validation).
+
+### Step 4.3 Details (Passed)
+- **Files:** `client/src/ads/adManager.ts`, `client/src/ads/adManager.test.ts`
+- **Exports:** `AdManager`, `NoopAdProvider`, `INTERSTITIAL_COOLDOWN_MS`, `AD_LOAD_TIMEOUT_MS`, `AdProvider`, `AdSlot`
+- **Verification:** `npm run typecheck` and `npm test` passed (`adManager.test.ts` verified fail-open no-op defaults, 180s interstitial cooldown, 4s timeout fail-open, error fail-open, and active dismissal).
