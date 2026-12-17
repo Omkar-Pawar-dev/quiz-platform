@@ -4,7 +4,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 
 | Step | Description | Status | Commit |
 | --- | --- | --- | --- |
-| 0.1 | Workspace scaffold, configs, CI/Render stubs, README, smoke tests | passed | pending commit |
+| 0.1 | Workspace scaffold, configs, CI/Render stubs, README, smoke tests | passed | committed |
 | 1.1 | `shared/types.ts` | passed | committed |
 | 1.2 | `shared/timerSync.ts` | passed | committed |
 | 1.3 | `shared/protocol.ts` | passed | committed |
@@ -25,7 +25,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 5.2 | `ReportView.tsx` | passed | committed |
 | 5.3 | `HostStage.tsx` | passed | committed |
 | 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | passed | committed |
-| 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated transport; live deploy/TURN pending secrets) | committed |
+| 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated 250-peer transport; Render + Pages deployed) | committed |
+| Deploy | GitHub repo, Render Free signaling + Metered TURN, GitHub Pages SPA | deployed & verified (cellular smoke test pending) | committed |
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
@@ -138,4 +139,15 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Handoff / Remaining Items for Cursor / User:**
   1. **Browser E2E verification:** Passed manually by user in Microsoft Edge (`http://localhost:5173/` + `ws://localhost:8787/ws` — user confirmed "everything works").
   2. **250-peer live WebRTC capacity:** `tests/load/load250.ts` ran live `ws` signaling, `HostPeerManager`, `HostGameEngine`, and IndexedDB with in-memory simulated `DataChannel`s; live 250-browser WebRTC capacity remains unverified.
-  3. **Production deploy & cellular smoke test:** Push repo to GitHub, set `VITE_SIGNALING_HTTP_URL` / `VITE_SIGNALING_WS_URL` Actions vars for Pages (`.github/workflows/pages.yml`), provision always-on Render Web Service (`render.yaml`) with `METERED_APP_NAME`, `METERED_TURN_API_KEY`, and `CORS_ORIGIN`, then smoke-test laptop host + cellular phone player (and `?forceRelay=1`).
+  3. **Production deploy & cellular smoke test:** Render + GitHub Pages are deployed (see below); remaining verification is the live **laptop host + phone on cellular data** smoke test (including `?forceRelay=1`).
+
+### Deployment & Live Verification (Render Free + Metered TURN + GitHub Pages)
+- **GitHub Repo:** `https://github.com/Omkar-Pawar-dev/quiz-platform` (`master`)
+- **Render Signaling Server (`plan: free`):** `https://quiz-platform-signaling.onrender.com`
+  - `GET /health` → `200` (`{"ok":true,"rooms":0}`)
+  - `GET /api/ice-servers` (`Origin: https://omkar-pawar-dev.github.io`) → `200`, `hasTurn: true`, 5 Metered ICE servers (`stun:`, `turn:` UDP/TCP, `turns:` TLS), `Access-Control-Allow-Origin: https://omkar-pawar-dev.github.io`
+  - `WSS wss://quiz-platform-signaling.onrender.com/ws` (`Origin: https://omkar-pawar-dev.github.io`) → handshake succeeded (`WS_OPEN_OK`)
+  - *Note:* Free Render instance spins down after ~15 minutes idle (30–50s wake-up notice shown in UI); switch `render.yaml` to `plan: starter` if always-on is desired later.
+- **GitHub Pages SPA:** `https://omkar-pawar-dev.github.io/quiz-platform/`
+  - `GET` → `200`; built bundle (`/quiz-platform/assets/index-CkRbIgHV.js`) confirmed to reference `quiz-platform-signaling.onrender.com`.
+- **Remaining:** Run live end-to-end smoke test between laptop host (`https://omkar-pawar-dev.github.io/quiz-platform/?host=1`) and a phone on cellular data (including `?forceRelay=1`).
