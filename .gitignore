@@ -1,0 +1,16 @@
+node_modules/
+dist/
+client/dist/
+shared/dist/
+signaling-server/dist/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+coverage/
+.DS_Store
+Thumbs.db
+.cursor/
+PROGRESS.md
+DECISIONS.md
+SPEC.md

@@ -1,0 +1,24 @@
+{
+  "name": "quiz-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "signaling-server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm run dev -w @quiz-platform/signaling-server",
+    "dev:client": "npm run dev -w @quiz-platform/client",
+    "build": "npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server && npm run build -w @quiz-platform/client",
+    "typecheck": "npm run build -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/signaling-server && npm run typecheck -w @quiz-platform/client"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
