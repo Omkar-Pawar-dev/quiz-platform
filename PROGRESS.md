@@ -159,8 +159,11 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Removed all `*.test.ts`, `*.test.tsx`, `vitest.config.ts`, `tests/`, test dependencies, `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, and `.cursor/` from `master` and its GitHub commit history.
 - **Local `dev` branch (this branch, never pushed):**
   - Holds full build history, all 21 Vitest test suites, `tests/load/load250.ts`, `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/`.
-  - Push protection enabled (`branch.dev.pushRemote = no-push`, `branch.master.pushRemote = no-push`).
+  - Soft push guard enabled (`branch.dev.pushRemote = no-push`, `branch.master.pushRemote = no-push`), with **no** hard `pre-push` hook block.
+  - Cleaned up accidental `origin/dev` push (`git push origin --delete dev`, `git branch --unset-upstream dev`); `origin` holds only `master` (`4c0b41a`).
 - **Mandatory workflow for future changes:**
   1. Never edit directly on `master` or push anything to GitHub `master` unless explicitly instructed by the user.
   2. Never commit experimental edits directly onto `dev`; always branch off `dev` first (`git checkout dev && git checkout -b feat/<name>`).
   3. Record all implementation changes, test results, and architectural notes in `PROGRESS.md` and `DECISIONS.md` on the working branch before merging into `dev`.
+  4. **Accidental remote push rule:** If `dev` or unexpected changes are pushed to `origin`, inform the user and ask whether to revert/delete them before taking action. If the user says *"Don't revert it"*, log the accepted remote commit SHA below and only ask again if further changes are later pushed to it.
+- **Accepted Remote Exceptions:** *(none)*

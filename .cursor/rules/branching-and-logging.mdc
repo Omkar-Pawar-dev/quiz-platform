@@ -1,5 +1,5 @@
 ---
-description: Branching, safety, and local logging rules for Quiz Platform development
+description: Branching, safety, remote-check, and local logging rules for Quiz Platform development
 alwaysApply: true
 ---
 
@@ -7,10 +7,14 @@ alwaysApply: true
 
 1. **Protected Branches (`dev` and `master`)**:
    - `master` on GitHub (`https://github.com/Omkar-Pawar-dev/quiz-platform`) is live and clean (production code + visitor docs only). **Never push to `master`** unless the user explicitly asks to publish a release.
-   - `dev` is the local-only protected development baseline containing all tests, load scripts, `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/` plans. **Never push `dev`** to any remote.
-2. **Branch Off `dev` for Every Change**:
+   - `dev` is the local-only development baseline containing all tests, load scripts, `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/` plans. Do **not** hard-block git pushes with a `pre-push` hook.
+2. **Accidental Remote Push Detection & Revert Rule**:
+   - Whenever inspecting repo/remote state, check `git ls-remote origin`.
+   - If `dev` (or another local-only branch) or unexpected commits appear on `origin`, **do not revert or delete them automatically** — inform the user of the exact remote ref/commit and **ask whether it should be reverted/deleted**.
+   - If the user replies **"Don't revert it"**, record that accepted remote ref + commit SHA in `PROGRESS.md` under **Accepted Remote Exceptions** and do **not** ask again about it unless new/further changes are pushed to that remote branch later.
+3. **Branch Off `dev` for Every Change**:
    - Before making any code or config changes, create a new branch from `dev` (for example: `git checkout -b feat/<short-name> dev`).
    - Verify with `npm run typecheck`, `npm test`, and `npm run build` on the feature branch before merging back into `dev`.
-3. **Mandatory Local Logging**:
+4. **Mandatory Local Logging**:
    - Log every change, modified file, test outcome, and architectural decision in `PROGRESS.md` and `DECISIONS.md` on the local branch so context is always preserved on-device.
    - Keep `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, `.cursor/`, and test files strictly on local `dev`/feature branches — never push them to GitHub `master`.
