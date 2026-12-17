@@ -1,6 +1,6 @@
 # Engineering Decisions
 
-This log records architectural and implementation fill-in decisions made while building the Quiz Platform.
+This log records architectural and implementation fill-in decisions made while building the Quiz Platform. All detailed architecture notes and development logs live exclusively on the local `dev` branch (never pushed to `origin/master`).
 
 ## 0.1 Workspace & Tooling Setup
 - **Monorepo layout:** Adopted npm workspaces (`shared`, `signaling-server`, `client`) per the build plan, overriding the single-package directory tree implied in `SPEC.md` while keeping all module boundaries and responsibilities intact.
@@ -12,10 +12,30 @@ This log records architectural and implementation fill-in decisions made while b
 - `style-src 'self' 'unsafe-inline'` is used so React inline style attributes (such as dynamic progress-bar widths) function without CSP violations.
 - QR codes render via `<canvas>` (`QRCode.toCanvas`) and uploaded IndexedDB images render via `blob:` object URLs so `data:` URLs are not needed in `img-src`.
 
-- **Monorepo layout:** Adopted npm workspaces (`shared`, `signaling-server`, `client`) per the build plan, overriding the single-package directory tree implied in `SPEC.md` while keeping all module boundaries and responsibilities intact.
-- **Shared package resolution:** `@quiz-platform/shared` compiles TypeScript to `shared/dist/` with declarations (`NodeNext` module resolution with `.js` relative import specifiers) so both Node ESM (`signaling-server`) and Vite (`client`) resolve exports cleanly without runtime bundler mismatches.
-- **CSV module location:** Placed CSV question-bank import/export logic in `shared/csvBank.ts` alongside `shared/scoring.ts` so both editor validation and future tooling share identical parsing and formula-escaping rules.
-
 ## Render Free Tier (`render.yaml`)
-- Changed `render.yaml` `plan` from `starter` to `free` because no billing card is available for Render.
+- Changed `render.yaml` `plan` from `starter` to `free` because no billing card is available for Render Blueprints.
 - Added cold-start feedback banners in `HostStage.tsx` and `PlayerStage.tsx` so users see a 30–50s wake-up notice instead of assuming the server is down after Render idle spin-down.
+- Configured Metered Open Relay via `METERED_APP_NAME` (subdomain before `.metered.live`) and `METERED_TURN_API_KEY` solely in Render env vars (`iceConfig.ts` fetches `/api/v1/turn/credentials` server-side with a 5-minute cache and falls back to public STUN on error).
+
+## Public GitHub vs. Local Development Branch Split
+- **Public `master` (`4c0b41a` on `origin/master`):** Rewritten as an orphan single-commit branch containing only production code (`shared/`, `signaling-server/`, `client/`), CI/deploy configs (`.github/workflows/pages.yml`, `render.yaml`), `PRIVACY.md`, a visitor-focused `README.md` linking to `https://omkar-pawar-dev.github.io/quiz-platform/`, and `SELF_HOSTING.md`. All test files (`*.test.ts`, `*.test.tsx`, `vitest.config.ts`, `tests/`), test dependencies, and internal agent logs (`PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, `.cursor/`) were removed from `master` and its GitHub history.
+- **Local `dev` (protected, never pushed):** Preserves the complete commit history (`229b1c8` onward), all 21 Vitest test suites, the 250-player load script (`tests/load/load250.ts`), `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/`.
+- **Branching & push-protection workflow:** Both `branch.dev.pushRemote` and `branch.master.pushRemote` are set to `no-push` locally so nothing is accidentally pushed to GitHub. All new features or fixes must branch off `dev` (`git checkout -b <feature-branch> dev`) so the working baseline on `dev` and `master` remains untouched.
+
+## Codebase Architecture Reference (Local Understanding)
+- **Topology & Trust Boundary:** Host-authoritative WebRTC star network (`RTCPeerConnection` + ordered `quiz-v1` DataChannel, `MAX_PLAYERS = 250`). Player browsers and the network are treated as untrusted; the host browser owns all game state, deadlines, grading, and IndexedDB persistence; Render signaling owns only ephemeral in-memory room codes, SDP/ICE relay, 5-minute host-drop grace, and Metered TURN credentials.
+- **Shared Core (`shared/`):**
+  - `types.ts`: Strict domain types (`Question` union for 6 types, `PublicQuestion` stripped of answers/tolerance/explanation, `ScoringProfile`, `ModeSettings`, `HostSessionSnapshot`, `SessionReport`).
+  - `timerSync.ts`: `computeQuestionEndsAtMs`, `clampElapsedMs`, `computeRemainingMs`, and EMA `estimateClockOffsetMs` (`alpha = 0.3`).
+  - `protocol.ts`: Runtime JSON validators, `MAX_MESSAGE_BYTES = 32 KB`, `hasDangerousKeys` prototype-pollution rejection (`__proto__`, `prototype`, `constructor`), identity-spoof rejection on `SUBMIT_ANSWER`, 6-char room code generator (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`), ≥128-bit `generateSecureToken`, `timingSafeEqualStrings`, `sanitizeNickname` (NFC, no ASCII control chars, 1–20 chars), `isValidHttpsUrl`.
+  - `scoring.ts` & `modes/`: `QuizMode<S>` plugin interface (`classic` mode only), `gradeRoundAnswers` (elapsed/arrival/playerId tie-breaks, rank 1–3 FFF bonuses), `rankLeaderboard`, `buildQuestionReveal`, `toPublicQuestion`, `shuffleOrderingItems` (never matching `correctOrderIds`).
+  - `report.ts` & `csvBank.ts`: Per-contestant & per-question reports, player-scoped reports (`shareFullReport` off by default), CSV template/import/export for all 6 question types with `=`, `+`, `-`, `@` formula-injection escaping.
+- **Signaling Server (`signaling-server/`):**
+  - `roomStore.ts`: In-memory rooms with 250-player cap, SHA-256 + `timingSafeEqual` token checks, unique case-insensitive nicknames, nickname preservation on resume, 5-minute host-disconnect grace (`HOST_GRACE_MS`).
+  - `iceConfig.ts`: Metered TURN credential fetcher (5s timeout, 5m cache, STUN fallback, no key logging).
+  - `server.ts`: HTTP (`/health`, `/api/ice-servers`) + WS (`/ws`) with strict `CORS_ORIGIN` / `Origin` allow-list, sliding-window rate limits (`CREATE_ROOM` 5/10m, `JOIN_ROOM` 10/10s, `/api/ice-servers` 30/1m), 15s/45s WS heartbeat, socket-bound identity enforcement, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`.
+- **Client (`client/src/`):**
+  - `storage/quizDb.ts`: IndexedDB v1 (`banks`, `scoringProfiles`, `modeSettings`, `assets`, `snapshots`, `answers`, `reports`) with per-answer writes (snapshot strips `answersByQuestionId` to avoid full rewrites), runtime validation, and JPEG/PNG/WebP magic-byte enforcement (no SVG, max 1280px / 200 KB).
+  - `network/`: `signalingClient.ts` (exponential backoff, permanent close codes 4000–4002, ICE fetch), `hostPeerManager.ts` (`MAX_PENDING_SETUPS = 10` setup queue, 25-peer batched broadcasts, `BUFFERED_AMOUNT_PAUSE_BYTES = 1 MB` backpressure), `playerPeerClient.ts` (pre-offer ICE queue, 5s `PING`/`PONG` clock sync, automatic rejoin).
+  - `engine/` & `ads/`: `hostGameEngine.ts` (state machine `LOBBY -> QUESTION_INTRO -> QUESTION_ACTIVE -> QUESTION_REVEAL -> LEADERBOARD -> PODIUM`, 16 KB asset chunking, 90%/15s image wait, `restoreFromSnapshot` deadline preservation, `visibilitychange` deadline check), `playerStateStore.ts` (lock preservation across reconnects, chunk assembly), `adManager.ts` (no-op provider, 180s interstitial cooldown, 4s fail-open timeout).
+  - `ui/`: Separate `QuestionEditor.tsx` (with CSV import modal), `ScoringEditor.tsx`, `ModeEditor.tsx`; `HostStage.tsx` (QR canvas, invite copy, `?forceRelay=1`, snapshot resume); `PlayerStage.tsx` (`?room=` routing, 6 input types, `localStorage` identity); `ReportView.tsx` (search/filter, CSV export, print).

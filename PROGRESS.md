@@ -27,6 +27,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 5.4 | `PlayerStage.tsx`, landing, routing (`index.html`, `main.tsx`, `App.tsx`) | passed | committed |
 | 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated 250-peer transport; Render + Pages deployed) | committed |
 | Deploy | GitHub repo, Render Free signaling + Metered TURN, GitHub Pages SPA | deployed & verified (cellular smoke test pending) | committed |
+| Repo Split | Public `master` cleaned (4c0b41a); local `dev` branch & push locks set | completed & logged | committed |
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
@@ -151,3 +152,15 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **GitHub Pages SPA:** `https://omkar-pawar-dev.github.io/quiz-platform/`
   - `GET` → `200`; built bundle (`/quiz-platform/assets/index-CkRbIgHV.js`) confirmed to reference `quiz-platform-signaling.onrender.com`.
 - **Remaining:** Run live end-to-end smoke test between laptop host (`https://omkar-pawar-dev.github.io/quiz-platform/?host=1`) and a phone on cellular data (including `?forceRelay=1`).
+
+### Branch Separation & Local Development Policy (Logged)
+- **Public `master` (`origin/master` @ `4c0b41a`):**
+  - Rewritten as a clean orphan commit with visitor-facing `README.md` (linking to `https://omkar-pawar-dev.github.io/quiz-platform/`), `SELF_HOSTING.md`, and production workspace code only.
+  - Removed all `*.test.ts`, `*.test.tsx`, `vitest.config.ts`, `tests/`, test dependencies, `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, and `.cursor/` from `master` and its GitHub commit history.
+- **Local `dev` branch (this branch, never pushed):**
+  - Holds full build history, all 21 Vitest test suites, `tests/load/load250.ts`, `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/`.
+  - Push protection enabled (`branch.dev.pushRemote = no-push`, `branch.master.pushRemote = no-push`).
+- **Mandatory workflow for future changes:**
+  1. Never edit directly on `master` or push anything to GitHub `master` unless explicitly instructed by the user.
+  2. Never commit experimental edits directly onto `dev`; always branch off `dev` first (`git checkout dev && git checkout -b feat/<name>`).
+  3. Record all implementation changes, test results, and architectural notes in `PROGRESS.md` and `DECISIONS.md` on the working branch before merging into `dev`.

@@ -1,0 +1,16 @@
+---
+description: Branching, safety, and local logging rules for Quiz Platform development
+alwaysApply: true
+---
+
+# Quiz Platform Local Development Rules
+
+1. **Protected Branches (`dev` and `master`)**:
+   - `master` on GitHub (`https://github.com/Omkar-Pawar-dev/quiz-platform`) is live and clean (production code + visitor docs only). **Never push to `master`** unless the user explicitly asks to publish a release.
+   - `dev` is the local-only protected development baseline containing all tests, load scripts, `SPEC.md`, `PROGRESS.md`, `DECISIONS.md`, and `.cursor/` plans. **Never push `dev`** to any remote.
+2. **Branch Off `dev` for Every Change**:
+   - Before making any code or config changes, create a new branch from `dev` (for example: `git checkout -b feat/<short-name> dev`).
+   - Verify with `npm run typecheck`, `npm test`, and `npm run build` on the feature branch before merging back into `dev`.
+3. **Mandatory Local Logging**:
+   - Log every change, modified file, test outcome, and architectural decision in `PROGRESS.md` and `DECISIONS.md` on the local branch so context is always preserved on-device.
+   - Keep `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, `.cursor/`, and test files strictly on local `dev`/feature branches — never push them to GitHub `master`.
