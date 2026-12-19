@@ -28,6 +28,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated 250-peer transport; Render + Pages deployed) | committed |
 | Deploy | GitHub repo, Render Free signaling + Metered TURN, GitHub Pages SPA | deployed & verified (cellular smoke test pending) | committed |
 | Repo Split | Public `master` cleaned (4c0b41a); local `dev` branch & push locks set | completed & logged | committed |
+| CI/CD | Unified `.github/workflows/ci-cd.yml`, Render deploy-hook gate, `scripts/smoke-test.mjs` | passed on `feat/ci-cd` (not pushed to `master`) | committed |
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
@@ -167,3 +168,17 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   3. Record all implementation changes, test results, and architectural notes in `PROGRESS.md` and `DECISIONS.md` on the working branch before merging into `dev`.
   4. **Accidental remote push rule:** If `dev` or unexpected changes are pushed to `origin`, inform the user and ask whether to revert/delete them before taking action. If the user says *"Don't revert it"*, log the accepted remote commit SHA below and only ask again if further changes are later pushed to it.
 - **Accepted Remote Exceptions:** *(none)*
+
+### CI/CD Pipeline (`feat/ci-cd` off `dev`)
+- **Files:** `.github/workflows/ci-cd.yml` (replaces `.github/workflows/pages.yml`), `render.yaml`, `scripts/smoke-test.mjs`, `package.json` (`smoke-test` script)
+- **Pipeline flow:**
+  1. `ci` job (runs on PRs, pushes to `master`/`main`, and `workflow_dispatch`): `npm ci` → `npm run typecheck` → `npm test` (21 files / 48 tests) → `npm run build` → uploads `client/dist`.
+  2. `deploy-pages` job (push/dispatch only, `needs: ci`): deploys verified artifact to GitHub Pages.
+  3. `deploy-render` job (push/dispatch only, `needs: ci`): triggers `POST $RENDER_DEPLOY_HOOK_URL` (requires `RENDER_DEPLOY_HOOK_URL` GitHub secret; `render.yaml` updated to `autoDeploy: false`).
+  4. `smoke-test` job (`needs: [deploy-pages, deploy-render]`): runs `npm run smoke-test` verifying Render `/health`, `/api/ice-servers` (`hasTurn: true` + CORS), WSS `/ws` handshake, and GitHub Pages HTML/JS bundle signaling reference.
+- **Verification:**
+  - `npm run typecheck`: passed
+  - `npm test`: passed (7 `shared` / 22 tests, 3 `signaling-server` / 6 tests, 11 `client` / 20 tests)
+  - `npm run build`: passed
+  - Live `npm run smoke-test`: passed all 4 checks against `https://omkar-pawar-dev.github.io/quiz-platform/` and `https://quiz-platform-signaling.onrender.com`
+- **Status:** Committed on local `feat/ci-cd` only; **not** merged into `dev` or pushed to `origin/master`.
