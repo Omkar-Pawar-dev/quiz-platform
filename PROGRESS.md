@@ -167,7 +167,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   2. Never commit experimental edits directly onto `dev`; always branch off `dev` first (`git checkout dev && git checkout -b feat/<name>`).
   3. Record all implementation changes, test results, and architectural notes in `PROGRESS.md` and `DECISIONS.md` on the working branch before merging into `dev`.
   4. **Accidental remote push rule:** If `dev` or unexpected changes are pushed to `origin`, inform the user and ask whether to revert/delete them before taking action. If the user says *"Don't revert it"*, log the accepted remote commit SHA below and only ask again if further changes are later pushed to it.
-- **Accepted Remote Exceptions:** *(none)*
+- **Accepted Remote Exceptions:**
+  - `origin/dev` — intentionally pushed by user request to run GitHub Actions CI (`typecheck` + `test` + `build`) and automatically promote clean production files (no tests, no agent logs) to `master`.
 
 ### CI/CD Pipeline (`feat/ci-cd` off `dev`)
 - **Files:** `.github/workflows/ci-cd.yml` (replaces `.github/workflows/pages.yml`), `render.yaml`, `scripts/smoke-test.mjs`, `package.json` (`smoke-test` script)
@@ -182,3 +183,12 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - `npm run build`: passed
   - Live `npm run smoke-test`: passed all 4 checks against `https://omkar-pawar-dev.github.io/quiz-platform/` and `https://quiz-platform-signaling.onrender.com`
 - **Status:** Committed on local `feat/ci-cd` only; **not** merged into `dev` or pushed to `origin/master`.
+
+### Automated `dev` → `master` CI/CD Promotion (`feat/ci-cd`)
+- **Files:** `scripts/promote-master.mjs`, `.github/workflows/ci-cd.yml`
+- **Flow:**
+  1. `push` / `pull_request` to `dev` runs `ci` (`npm ci` → `typecheck` → `npm test` (21 files / 48 tests) → `build` → upload `client/dist`).
+  2. On `push` to `dev` (after `ci` succeeds), `promote-to-master` runs `node scripts/promote-master.mjs . ../master-wt` to sync **only production files** (excluding `*.test.ts(x)`, `vitest.config.ts`, `tests/`, `.cursor/`, `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, and preserving `master`'s visitor `README.md` + `SELF_HOSTING.md`), strips test scripts/devDeps from `package.json`, regenerates clean `package-lock.json`, commits, and pushes `master`.
+  3. `deploy-pages` and `deploy-render` (via `secrets.RENDER_DEPLOY_HOOK_URL`, `autoDeploy: false` in `render.yaml`) run after `promote-to-master`.
+  4. `smoke-test` runs `npm run smoke-test` verifying live `/health`, `/api/ice-servers` (`hasTurn: true` + CORS), WSS `/ws`, and GitHub Pages JS bundle.
+- **Dry-run verified:** `node scripts/promote-master.mjs . <scratch>` produced 49 clean production files with zero test/agent-log files.

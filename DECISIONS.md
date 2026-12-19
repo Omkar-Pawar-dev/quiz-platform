@@ -45,3 +45,8 @@ This log records architectural and implementation fill-in decisions made while b
 - **Unified workflow:** Replaced `.github/workflows/pages.yml` with `.github/workflows/ci-cd.yml` so both GitHub Pages and Render are gated on `ci` (`typecheck` + `test` + `build`).
 - **Gated Render deploys:** Set `autoDeploy: false` in `render.yaml`; Render deploys are triggered via `secrets.RENDER_DEPLOY_HOOK_URL` only after `ci` passes.
 - **Post-deploy smoke test:** Added dependency-light `scripts/smoke-test.mjs` (using built-in `fetch` + `ws`) with retry/wait support for free Render cold starts/rollouts.
+
+## Automated `dev` → `master` Promotion Policy
+- Per explicit user request, `dev` is published to `origin/dev` (including `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, `.cursor/`, and all tests) so GitHub Actions executes Vitest directly on `dev`.
+- `master` on GitHub stays clean and test-free (and keeps its visitor `README.md` and `SELF_HOSTING.md`), updated automatically by `scripts/promote-master.mjs` in the `promote-to-master` job only after `ci` passes on `dev`.
+- Because pushes made with `GITHUB_TOKEN` do not trigger downstream `on: push` workflows, `deploy-pages`, `deploy-render`, and `smoke-test` run directly in the same `ci-cd.yml` execution after `promote-to-master`.
