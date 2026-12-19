@@ -13,7 +13,8 @@
     "dev:server": "npm run dev -w @quiz-platform/signaling-server",
     "dev:client": "npm run dev -w @quiz-platform/client",
     "build": "npm run build -w @quiz-platform/shared && npm run build -w @quiz-platform/signaling-server && npm run build -w @quiz-platform/client",
-    "typecheck": "npm run build -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/signaling-server && npm run typecheck -w @quiz-platform/client"
+    "typecheck": "npm run build -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/shared && npm run typecheck -w @quiz-platform/signaling-server && npm run typecheck -w @quiz-platform/client",
+    "smoke-test": "node scripts/smoke-test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

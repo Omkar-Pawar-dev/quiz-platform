@@ -1,0 +1,166 @@
+name: CI/CD Pipeline
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - master
+      - main
+  push:
+    branches:
+      - dev
+      - master
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Run unit & component tests (when present)
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "No test script on this branch (clean production branch); skipping Vitest."
+          fi
+
+      - name: Build shared, signaling-server, and client
+        env:
+          VITE_BASE: ${{ vars.VITE_BASE || format('/{0}/', github.event.repository.name) }}
+          VITE_SIGNALING_HTTP_URL: ${{ vars.VITE_SIGNALING_HTTP_URL }}
+          VITE_SIGNALING_WS_URL: ${{ vars.VITE_SIGNALING_WS_URL }}
+        run: npm run build
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+
+  promote-to-master:
+    name: Promote Clean Production Files to master
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Sync production files (no tests, no agent logs) into master
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin master
+          git worktree add ../master-wt origin/master
+
+          node scripts/promote-master.mjs . ../master-wt
+
+          pushd ../master-wt > /dev/null
+          if [ -n "$(git status --porcelain -- ':!package-lock.json')" ]; then
+            npm install --package-lock-only --no-audit --no-fund
+            git add -A
+            SHORT_SHA="$(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)"
+            git commit -m "Promote verified build from dev (${SHORT_SHA})"
+            git push origin HEAD:master
+            echo "Promoted production files to master."
+          else
+            echo "No production file changes to promote to master."
+          fi
+          popd > /dev/null
+
+          git worktree remove --force ../master-wt
+
+  deploy-pages:
+    name: Deploy Client (GitHub Pages)
+    if: always() && github.event_name != 'pull_request' && needs.ci.result == 'success' && (needs.promote-to-master.result == 'success' || needs.promote-to-master.result == 'skipped')
+    needs: [ci, promote-to-master]
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-render:
+    name: Trigger Signaling Deploy (Render)
+    if: always() && github.event_name != 'pull_request' && needs.ci.result == 'success' && (needs.promote-to-master.result == 'success' || needs.promote-to-master.result == 'skipped')
+    needs: [ci, promote-to-master]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Missing repository secret RENDER_DEPLOY_HOOK_URL"
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo ""
+          echo "Render deploy triggered successfully."
+
+  smoke-test:
+    name: Post-Deploy Smoke Test
+    if: always() && github.event_name != 'pull_request' && needs.deploy-pages.result == 'success' && needs.deploy-render.result == 'success'
+    needs: [deploy-pages, deploy-render]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (for ws)
+        run: npm ci
+
+      - name: Verify live GitHub Pages & Render signaling
+        env:
+          PAGES_URL: ${{ needs.deploy-pages.outputs.page_url || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          SIGNALING_HTTP_URL: ${{ vars.VITE_SIGNALING_HTTP_URL }}
+          SIGNALING_WS_URL: ${{ vars.VITE_SIGNALING_WS_URL }}
+          SMOKE_WAIT_MS: "180000"
+        run: npm run smoke-test

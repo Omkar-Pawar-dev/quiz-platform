@@ -10,6 +10,7 @@ signaling-server/dist/
 coverage/
 .DS_Store
 Thumbs.db
+
 .cursor/
 PROGRESS.md
 DECISIONS.md
