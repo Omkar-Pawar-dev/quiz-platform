@@ -1,43 +1,149 @@
+<div align="center">
+
 # Quiz Platform
 
-Host and play live, interactive multiplayer quizzes directly in the browser — **no accounts, no installs, and no database servers required.**
+**Live multiplayer quizzes, built for the browser.**
 
-## Try the Live Website
+Create a quiz, share a room code, and bring everyone into the game — no accounts, installs, or database setup required.
 
-Visit **[https://omkar-pawar-dev.github.io/quiz-platform/](https://omkar-pawar-dev.github.io/quiz-platform/)** — it is online and ready to try anytime:
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Try%20it%20now-7c3aed?style=for-the-badge&logo=github&logoColor=white)](https://omkar-pawar-dev.github.io/quiz-platform/)
+[![React](https://img.shields.io/badge/React-18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![WebRTC](https://img.shields.io/badge/WebRTC-333333?style=for-the-badge&logo=webrtc&logoColor=white)](https://webrtc.org/)
 
-- **Host a Quiz:** Click **Open Host Studio** (or open `/?host=1`), build or import a quiz, and open a live lobby with a 6-character room code, shareable link, and QR code.
-- **Join a Game:** Enter a room code on the home page (or scan/open the host's `?room=CODE` link) with any nickname and play from desktop or mobile.
+</div>
 
-*(Note: The static web app is always online on GitHub Pages; if the free signaling server has been idle for a while, creating or joining the very first room may take ~30–50 seconds to wake up.)*
+---
 
-## Use Cases
+## Why Quiz Platform?
 
-- **Classrooms & Study Groups:** Run quick comprehension checks, image-identification rounds, or timeline ordering exercises without forcing students to create accounts.
-- **Meetups, Workshops & Hackathons:** Share a QR code or 6-letter join link on a projector so up to 250 attendees can join from their phones on Wi-Fi or cellular data.
-- **Team Icebreakers & Trivia Nights:** Build a question bank in Excel or Google Sheets using the built-in CSV template, upload it in seconds, and play right away.
+Quiz Platform turns a browser into a lightweight quiz-night, classroom, or workshop host. The host stays in control of the game while players join from their own devices.
 
-## Key Features
+| | |
+| :--- | :--- |
+| **Create without friction** | Build questions in the host studio or import a CSV spreadsheet |
+| **Join from any device** | Scan a QR code or enter a six-character room code |
+| **Play in real time** | WebRTC keeps answers and results moving peer-to-peer |
+| **Keep quiz data private** | Banks, answers, and reports stay in the host browser |
+| **Customize the game** | Separate scoring profiles and mode/timing presets |
 
-- **6 Interactive Question Types**
-  - Multiple Choice
-  - Image-Based (`https://` URL or uploaded JPEG/PNG/WebP)
-  - True / False (with customizable labels)
-  - Fill in the Blank (multiple accepted answers, configurable case/whitespace normalization)
-  - Ordering (drag/reorder items; automatically shuffled for players)
-  - Numeric (target value with configurable `±` tolerance and display unit)
-- **Spreadsheet-Friendly Question Authoring:** Download the CSV template (`question-bank.template.csv`), edit questions in bulk in Excel/Google Sheets, preview & import CSVs, or export/import full JSON backups.
-- **Separated Concerns:** Question sheets stay pure (prompts & answers only), while **Points & Scoring** (base points, speed weighting, multipliers, fastest-finger bonuses) and **Mode & Timing** (time limits, intro duration, grace period) live in independent presets.
-- **Host-Authoritative Real-Time Gameplay (WebRTC):** Players connect directly to the host browser over WebRTC `RTCDataChannel`s, with Metered TURN relay support for cellular and restricted networks, synchronized countdown timers, and automatic host-refresh / player-reconnect recovery.
-- **Privacy-First Local Storage:** Question banks, uploaded images, answers, scores, and detailed post-game reports live solely in the host browser's IndexedDB. The lightweight signaling server only relays room codes and WebRTC handshakes in memory. See [PRIVACY.md](PRIVACY.md).
-- **Detailed Post-Game Reports:** Review per-contestant and per-question breakdowns, filter by player, print, or export formula-safe CSV reports (with optional **Share full report** toggle for players).
+---
 
-## Architecture Overview
+## Launch in Seconds
 
-- **`client/`** — React 18 + Vite single-page app hosted on GitHub Pages (host studio, editors, IndexedDB storage, WebRTC star peer manager, game engine, and player stage).
-- **`signaling-server/`** — Lightweight Node.js + `ws` signaling service (room code issuance, SDP/ICE relay, 5-minute host-drop grace window, and `/api/ice-servers` endpoint).
-- **`shared/`** — Shared TypeScript types, timer synchronization, bounded wire protocol validators, scoring logic, game modes, reporting, and CSV parser/exporter.
+### Host a game
 
-## Self-Hosting
+1. Open the **[live host studio](https://omkar-pawar-dev.github.io/quiz-platform/?host=1)**.
+2. Add questions, or download and import the [CSV template](client/public/question-bank.template.csv).
+3. Choose the scoring and timing presets.
+4. Open a live room and share its code or QR link.
 
-Want to run it locally or deploy your own instance? See [SELF_HOSTING.md](SELF_HOSTING.md).
+### Join a game
+
+1. Open the [Quiz Platform landing page](https://omkar-pawar-dev.github.io/quiz-platform/).
+2. Enter the six-character room code.
+3. Pick a nickname and join on desktop or mobile.
+
+> [!NOTE]
+> The free signaling instance can sleep while idle. The first room may take roughly 30–50 seconds to wake up.
+
+---
+
+## Built for Every Kind of Question
+
+| Question type | What it supports |
+| :--- | :--- |
+| **Multiple choice** | 2–6 answer options |
+| **Image based** | HTTPS image URLs or uploaded JPEG, PNG, and WebP files |
+| **True / false** | Customizable labels |
+| **Fill in the blank** | Multiple accepted answers with case and whitespace controls |
+| **Ordering** | Drag-and-drop items that are automatically shuffled for players |
+| **Numeric** | Target values with a configurable tolerance and unit |
+
+### Author once, play in bulk
+
+- Download the spreadsheet template and build a question bank in Excel or Google Sheets.
+- Preview and import CSV files directly from the host studio.
+- Export and import JSON backups for your complete quiz setup.
+- Keep question content separate from reusable scoring and mode presets.
+
+---
+
+## A Host-Controlled Game Loop
+
+```mermaid
+flowchart LR
+    Host["Host studio"] --> Room["6-character room"]
+    Room --> Player1["Player 1"]
+    Room --> Player2["Player 2"]
+    Room --> PlayerN["More players"]
+    Player1 <-->|"WebRTC DataChannel"| Host
+    Player2 <-->|"WebRTC DataChannel"| Host
+    PlayerN <-->|"WebRTC DataChannel"| Host
+```
+
+The host opens the room and drives synchronized countdowns. Players connect directly over WebRTC, with signaling used only to exchange room and connection information.
+
+- Metered TURN relay support for restrictive networks and cellular play
+- Host refresh and player reconnect recovery
+- Host-authoritative scoring and answers
+- Per-player and per-question post-game reports
+- Formula-safe CSV report exports and printable results
+
+---
+
+## Local Development
+
+**Requirements:** Node.js 22+ and npm.
+
+```bash
+# Install workspace dependencies
+npm install
+
+# Start the client and signaling server
+npm run dev
+```
+
+Open **<http://localhost:5173>** for the app and **<http://localhost:8787>** for the local server.
+
+Optional environment setup:
+
+```bash
+cp .env.example .env
+```
+
+Metered credentials are only needed for reliable internet/cellular play; localhost can use the public STUN fallback.
+
+```bash
+# Verify types and create production builds
+npm run typecheck
+npm run build
+```
+
+For the full environment-variable and deployment guide, see [**SELF_HOSTING.md**](SELF_HOSTING.md).
+
+---
+
+## Project Structure
+
+| Directory | Responsibility |
+| :--- | :--- |
+| [`client/`](client) | React 18 + Vite app, host/player UI, IndexedDB storage, WebRTC networking |
+| [`signaling-server/`](signaling-server) | In-memory rooms, WebSocket signaling, ICE/TURN configuration |
+| [`shared/`](shared) | Types, protocol validation, timer sync, scoring, modes, reporting, CSV tools |
+
+---
+
+## Privacy at a Glance
+
+Quiz banks, uploaded images, answers, scores, and reports remain in the host browser's IndexedDB. The signaling server only relays room and WebRTC handshake data in memory.
+
+When a direct WebRTC connection is not possible, traffic may pass through TURN relays. Read the [**Privacy Notice**](PRIVACY.md) for details.
+
+---
+
+<div align="center">
+
+**One room. One host. Everyone in the game.**
+
+</div>
