@@ -289,7 +289,8 @@ export function PlayerStage({
 
   if (!joinedRoomCode || !state) {
     return (
-      <div className="card" style={{ maxWidth: 480, margin: "24px auto" }}>
+      <div className="card join-card">
+        <div className="card-eyebrow">Player Join</div>
         <h2 style={{ marginTop: 0 }}>Join a Live Quiz</h2>
         {!webRtcSupported && (
           <div className="banner-error">
@@ -344,10 +345,11 @@ export function PlayerStage({
   const reveal: QuestionReveal | null = state.reveal;
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto" }}>
-      <div className="card-subtle row-between" style={{ marginBottom: 12, background: "rgba(255,255,255,0.92)" }}>
+    <div className="player-shell">
+      <div className="player-hud">
         <div>
-          <strong>Room {joinedRoomCode}</strong> • Score: <strong>{state.score}</strong>
+          <strong>Room {joinedRoomCode}</strong> • Score:{" "}
+          <span className="pill">{state.score} pts</span>
         </div>
         <div className="row">
           <span className={`pill ${connStatus === "connected" ? "ok" : "bad"}`}>
