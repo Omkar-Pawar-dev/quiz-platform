@@ -34,6 +34,7 @@ export interface HostStageProps {
   onSelectMode: (id: string) => void;
   initialForceRelay?: boolean;
   forceRelay?: boolean;
+  onOpenHistory?: () => void;
 }
 
 const TILE_SHAPES = ["▲", "◆", "●", "■", "★", "⬟"];
@@ -57,6 +58,7 @@ export function HostStage({
   onSelectMode,
   initialForceRelay = false,
   forceRelay: forceRelayProp,
+  onOpenHistory,
 }: HostStageProps) {
   const forceRelay = forceRelayProp ?? initialForceRelay;
   const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
@@ -451,43 +453,16 @@ export function HostStage({
           >
             {creatingRoom ? "Connecting to Server..." : "Create Room & Open Lobby"}
           </button>
-        </div>
 
-        {pastReports.length > 0 && (
-          <div className="card">
-            <h3 style={{ marginTop: 0 }}>Saved Session Reports (Local)</h3>
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Quiz</th>
-                    <th>Contestants</th>
-                    <th>Finished</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pastReports.map((rep) => (
-                    <tr key={rep.sessionId}>
-                      <td>{rep.bankTitle}</td>
-                      <td>{rep.contestants.length}</td>
-                      <td>{new Date(rep.finishedAtMs).toLocaleString()}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setSelectedPastReport(rep)}
-                        >
-                          View Report
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+          {pastReports.length > 0 && onOpenHistory && (
+            <p style={{ margin: "12px 0 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+              {pastReports.length} past session report(s) saved locally.{" "}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
+                View History →
+              </button>
+            </p>
+          )}
+        </div>
       </div>
     );
   }

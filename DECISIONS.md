@@ -67,3 +67,8 @@ This log records architectural and implementation fill-in decisions made while b
 - Kept reusable scoring profiles strictly free of per-question overrides (`overrides: {}`). Per-question customizations are stored in a new IndexedDB v2 store (`bankScoringOverrides`, keyed by `bankId`) and merged only into the live session's scoring copy when launching a room.
 - Implemented 3 Fastest Finger First modes: `TOP_3`, `TOP_N_DECAY` (`round(max * (N - r + 1) / N)` so all top N receive > 0), and `AUTO` (linear decay across correct players only, slowest correct gets `0`).
 - Implemented `LINEAR`, `INCREASING_LIMIT`, and `INCREASING_STEP` multiplier progression modes, with per-question multiplier overrides automatically taking precedence.
+
+## 2026-12-24: Studio Navigation Restructuring & History Tab (Step 1 of 3)
+- Grouped **Questions**, **Scoring**, and **Mode & Time** under a single **Question Editor** primary tab so users clearly see that scoring and timing rules pair with the active questionnaire.
+- Added a dedicated **History** primary tab (`HistoryView.tsx`) with bulk **Download All (JSON)** and **Download All (CSV)** exports and removed the duplicate report table from the **Live Stage** launch screen.
+- Split the remaining mode/preset work into two separate follow-up branches (**Step 2**: Classic presets, auto-advance & `+ New Mode Preset` fix; **Step 3**: global vs. questionnaire-scoped presets) and deferred **Live Stage mode picker**, **Race to Finish**, and **Team Mode** to the Future Evolution agenda.
