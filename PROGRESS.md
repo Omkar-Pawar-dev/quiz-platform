@@ -36,7 +36,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | README Sync | Synced visitor `README.md` edits from `origin/master` into `dev` | pushed to `origin/dev` | `4e52e19` |
 | Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & pushed to `origin/dev` | `aaf6334` |
 | Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & pushed to `origin/dev` | `568ddba` |
-| Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | pending | — |
+| Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | passed & merged locally (not yet pushed to `origin/dev`) | `feat/ui-design-system` |
 | Track A2 | Frontend makeover: Landing page, header & footer refresh (`client/src/App.tsx`) | pending | — |
 | Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | pending | — |
 | Track A4 | Frontend makeover: Scoring, Mode & History polish + explainability (`ScoringEditor`, `ModeEditor`, `HistoryView`) | pending | — |
