@@ -16,8 +16,10 @@ import {
   SCHEMA_VERSION,
   type AnswerPayload,
   type AssetRef,
+  type FffConfig,
   type GradedQuestionOutcome,
   type LeaderboardEntry,
+  type MultiplierMode,
   type OrderingItem,
   type PlayerRecord,
   type PublicQuestion,
@@ -30,6 +32,57 @@ import {
   type SubmissionRecord,
 } from "./types.js";
 
+export interface ScoringPreset {
+  id: string;
+  name: string;
+  description: string;
+  basePoints: number;
+  multiplier: number;
+  multiplierMode: MultiplierMode;
+  endMultiplier?: number;
+  multiplierStep?: number;
+  baseWeight: number;
+  timeWeight: number;
+  fff: FffConfig;
+}
+
+export const SCORING_PRESETS: readonly ScoringPreset[] = [
+  {
+    id: "standard",
+    name: "Standard",
+    description: "Balanced accuracy (50%) and speed (50%), with Top 3 Fastest Finger bonuses.",
+    basePoints: 1000,
+    multiplier: 1,
+    multiplierMode: "LINEAR",
+    baseWeight: 0.5,
+    timeWeight: 0.5,
+    fff: { mode: "TOP_3", bonusPoints: [250, 150, 100] },
+  },
+  {
+    id: "accuracy-only",
+    name: "Accuracy Only",
+    description: "Full points for every right answer regardless of speed; no Fastest Finger bonus.",
+    basePoints: 1000,
+    multiplier: 1,
+    multiplierMode: "LINEAR",
+    baseWeight: 1,
+    timeWeight: 0,
+    fff: { mode: "TOP_3", bonusPoints: [0, 0, 0] },
+  },
+  {
+    id: "speed-rush",
+    name: "Speed Rush",
+    description: "Rewards fast answers (80% speed), ramps 1x → 2x, and uses Auto FFF decay.",
+    basePoints: 1000,
+    multiplier: 1,
+    multiplierMode: "INCREASING_LIMIT",
+    endMultiplier: 2,
+    baseWeight: 0.2,
+    timeWeight: 0.8,
+    fff: { mode: "AUTO", maxBonus: 300 },
+  },
+];
+
 export function createDefaultScoringProfile(id = "default-scoring", nowMs = Date.now()): ScoringProfile {
   return {
     id,
@@ -40,6 +93,8 @@ export function createDefaultScoringProfile(id = "default-scoring", nowMs = Date
     baseWeight: 0.5,
     timeWeight: 0.5,
     fffBonusPoints: [250, 150, 100],
+    multiplierMode: "LINEAR",
+    fff: { mode: "TOP_3", bonusPoints: [250, 150, 100] },
     overrides: {},
     createdAtMs: nowMs,
     updatedAtMs: nowMs,
@@ -530,10 +585,88 @@ export function validateScoringProfile(
     errors.push("createdAtMs and updatedAtMs must be finite numbers.");
   }
 
+  let multiplierMode: MultiplierMode = "LINEAR";
+  let endMultiplier: number | undefined;
+  let multiplierStep: number | undefined;
+  if (input.multiplierMode !== undefined) {
+    if (
+      input.multiplierMode !== "LINEAR" &&
+      input.multiplierMode !== "INCREASING_LIMIT" &&
+      input.multiplierMode !== "INCREASING_STEP"
+    ) {
+      errors.push("multiplierMode must be LINEAR, INCREASING_LIMIT, or INCREASING_STEP.");
+    } else {
+      multiplierMode = input.multiplierMode;
+    }
+  }
+  if (multiplierMode === "INCREASING_LIMIT") {
+    if (
+      input.endMultiplier === undefined ||
+      !isFiniteNumber(input.endMultiplier) ||
+      input.endMultiplier < 0.5 ||
+      input.endMultiplier > 10
+    ) {
+      errors.push("endMultiplier must be between 0.5 and 10.");
+    } else {
+      endMultiplier = input.endMultiplier;
+    }
+  } else if (input.endMultiplier !== undefined && isFiniteNumber(input.endMultiplier)) {
+    endMultiplier = input.endMultiplier;
+  }
+  if (multiplierMode === "INCREASING_STEP") {
+    if (
+      input.multiplierStep === undefined ||
+      !isFiniteNumber(input.multiplierStep) ||
+      input.multiplierStep < 0 ||
+      input.multiplierStep > 5
+    ) {
+      errors.push("multiplierStep must be between 0 and 5.");
+    } else {
+      multiplierStep = input.multiplierStep;
+    }
+  } else if (input.multiplierStep !== undefined && isFiniteNumber(input.multiplierStep)) {
+    multiplierStep = input.multiplierStep;
+  }
+
+  let fff: FffConfig | undefined;
+  if (input.fff !== undefined) {
+    if (!isPlainObject(input.fff) || hasDangerousKeys(input.fff)) {
+      errors.push("fff must be a plain object.");
+    } else if (input.fff.mode === "TOP_3") {
+      if (
+        !Array.isArray(input.fff.bonusPoints) ||
+        input.fff.bonusPoints.length !== 3 ||
+        !input.fff.bonusPoints.every((v) => isFiniteNumber(v) && v >= 0)
+      ) {
+        errors.push("fff.bonusPoints must be 3 numbers >= 0.");
+      } else {
+        const bp = input.fff.bonusPoints as [number, number, number];
+        fff = { mode: "TOP_3", bonusPoints: [bp[0], bp[1], bp[2]] };
+      }
+    } else if (input.fff.mode === "TOP_N_DECAY") {
+      if (!isFiniteNumber(input.fff.maxBonus) || input.fff.maxBonus < 0) {
+        errors.push("fff.maxBonus must be >= 0.");
+      } else if (!isFiniteNumber(input.fff.topN) || !Number.isInteger(input.fff.topN) || input.fff.topN < 1 || input.fff.topN > 500) {
+        errors.push("fff.topN must be an integer between 1 and 500.");
+      } else {
+        fff = { mode: "TOP_N_DECAY", maxBonus: input.fff.maxBonus, topN: input.fff.topN };
+      }
+    } else if (input.fff.mode === "AUTO") {
+      if (!isFiniteNumber(input.fff.maxBonus) || input.fff.maxBonus < 0) {
+        errors.push("fff.maxBonus must be >= 0.");
+      } else {
+        fff = { mode: "AUTO", maxBonus: input.fff.maxBonus };
+      }
+    } else {
+      errors.push("fff.mode must be TOP_3, TOP_N_DECAY, or AUTO.");
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
-  const fff = input.fffBonusPoints as [number, number, number];
+  const fffTuple = input.fffBonusPoints as [number, number, number];
+  const resolvedFff: FffConfig = fff ?? { mode: "TOP_3", bonusPoints: [fffTuple[0], fffTuple[1], fffTuple[2]] };
   return {
     valid: true,
     profile: {
@@ -544,7 +677,11 @@ export function validateScoringProfile(
       multiplier: input.multiplier as number,
       baseWeight: input.baseWeight as number,
       timeWeight: input.timeWeight as number,
-      fffBonusPoints: [fff[0], fff[1], fff[2]],
+      fffBonusPoints: [fffTuple[0], fffTuple[1], fffTuple[2]],
+      multiplierMode,
+      ...(endMultiplier !== undefined ? { endMultiplier } : {}),
+      ...(multiplierStep !== undefined ? { multiplierStep } : {}),
+      fff: resolvedFff,
       overrides,
       createdAtMs: input.createdAtMs as number,
       updatedAtMs: input.updatedAtMs as number,
@@ -716,15 +853,63 @@ export function isAnswerCorrect(question: Question, payload: AnswerPayload): boo
   }
 }
 
+function roundMultiplier(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function resolveQuestionScoring(
   questionId: string,
-  scoring: ScoringProfile
+  scoring: ScoringProfile,
+  questionIndex = 0,
+  totalQuestions = 1
 ): { basePoints: number; multiplier: number } {
   const ov = scoring.overrides[questionId];
-  return {
-    basePoints: ov?.basePoints ?? scoring.basePoints,
-    multiplier: ov?.multiplier ?? scoring.multiplier,
-  };
+  const basePoints = ov?.basePoints ?? scoring.basePoints;
+  if (ov?.multiplier !== undefined) {
+    return { basePoints, multiplier: ov.multiplier };
+  }
+  const mode = scoring.multiplierMode ?? "LINEAR";
+  const start = scoring.multiplier;
+  if (mode === "INCREASING_LIMIT") {
+    const end = scoring.endMultiplier ?? start;
+    if (totalQuestions <= 1) {
+      return { basePoints, multiplier: roundMultiplier(start) };
+    }
+    const clampedIdx = Math.min(Math.max(questionIndex, 0), totalQuestions - 1);
+    const t = clampedIdx / (totalQuestions - 1);
+    return { basePoints, multiplier: roundMultiplier(start + (end - start) * t) };
+  }
+  if (mode === "INCREASING_STEP") {
+    const step = scoring.multiplierStep ?? 0.5;
+    const mult = Math.min(10, start + step * Math.max(0, questionIndex));
+    return { basePoints, multiplier: roundMultiplier(mult) };
+  }
+  return { basePoints, multiplier: start };
+}
+
+export function computeFffBonus(
+  rank: number,
+  totalCorrect: number,
+  scoring: ScoringProfile
+): number {
+  const fff = scoring.fff ?? { mode: "TOP_3", bonusPoints: scoring.fffBonusPoints };
+  if (fff.mode === "TOP_3") {
+    return rank >= 1 && rank <= 3 ? (fff.bonusPoints[rank - 1] ?? 0) : 0;
+  }
+  if (fff.mode === "TOP_N_DECAY") {
+    if (rank < 1 || rank > fff.topN || fff.topN <= 0) {
+      return 0;
+    }
+    return Math.round(fff.maxBonus * ((fff.topN - rank + 1) / fff.topN));
+  }
+  // AUTO: linear decay across only correct players; slowest correct player gets 0
+  if (rank < 1 || rank > totalCorrect || totalCorrect <= 0) {
+    return 0;
+  }
+  if (totalCorrect === 1) {
+    return Math.round(fff.maxBonus);
+  }
+  return Math.round(fff.maxBonus * ((totalCorrect - rank) / (totalCorrect - 1)));
 }
 
 export function computeScorePoints(params: {
@@ -751,7 +936,12 @@ export function gradeRoundAnswers(
   input: RoundInput,
   scoring: ScoringProfile
 ): GradedQuestionOutcome[] {
-  const { basePoints, multiplier } = resolveQuestionScoring(input.question.id, scoring);
+  const { basePoints, multiplier } = resolveQuestionScoring(
+    input.question.id,
+    scoring,
+    input.questionIndex,
+    input.totalQuestions ?? Math.max(1, input.questionIndex + 1)
+  );
   const hardDeadlineMs = input.startedAtMs + input.durationMs + input.lateGraceMs;
 
   interface CandidateRank {
@@ -852,7 +1042,7 @@ export function gradeRoundAnswers(
       };
     }
 
-    const bonus = ranked.rank >= 1 && ranked.rank <= 3 ? (scoring.fffBonusPoints[ranked.rank - 1] ?? 0) : 0;
+    const bonus = computeFffBonus(ranked.rank, correctCandidates.length, scoring);
     const { timePoints, pointsAwarded } = computeScorePoints({
       basePoints,
       multiplier,

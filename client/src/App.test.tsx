@@ -41,6 +41,14 @@ describe("App routing and stages", () => {
     // Navigate to Player Join
     fireEvent.click(screen.getByText("Join with Code"));
     expect(screen.getByText("Join a Live Quiz")).toBeTruthy();
+    expect(screen.queryByText(/Force TURN relay/i)).toBeNull();
+
+    // Force TURN toggle lives inside the subtle footer Network menu
+    fireEvent.click(screen.getByText("Network ▾"));
+    const relayCheckbox = screen.getByLabelText("Force TURN relay") as HTMLInputElement;
+    expect(relayCheckbox.checked).toBe(false);
+    fireEvent.click(relayCheckbox);
+    expect(relayCheckbox.checked).toBe(true);
   });
 
   it("loads player join screen directly from ?room=ABCDEF query param", () => {

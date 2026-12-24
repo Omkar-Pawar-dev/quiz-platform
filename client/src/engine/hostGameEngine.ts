@@ -682,7 +682,9 @@ export class HostGameEngine {
 
     const { basePoints, multiplier } = resolveQuestionScoring(
       question.id,
-      this.scoringProfile
+      this.scoringProfile,
+      this.questionIndex,
+      this.bank.questions.length
     );
     const timeLimitSec = this.getQuestionTimeLimitSec(question.id);
     const connectedIds = Object.values(this.players)
@@ -839,6 +841,7 @@ export class HostGameEngine {
         {
           question,
           questionIndex: this.questionIndex,
+          totalQuestions: this.bank.questions.length,
           startedAtMs,
           durationMs,
           lateGraceMs: this.modeSettings.lateGraceMs,

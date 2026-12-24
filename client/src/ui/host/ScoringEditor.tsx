@@ -1,8 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  SCORING_PRESETS,
+  computeFffBonus,
+  computeScorePoints,
   createDefaultScoringProfile,
+  resolveQuestionScoring,
   validateScoringProfile,
+  type FffConfig,
+  type MultiplierMode,
   type QuestionBank,
+  type QuestionScoringOverride,
+  type ScoringPreset,
   type ScoringProfile,
 } from "@quiz-platform/shared";
 import type { QuizDb } from "../../storage/quizDb.js";
@@ -16,6 +24,56 @@ export interface ScoringEditorProps {
   onProfilesChanged: (next: ScoringProfile[], selectId?: string) => void;
 }
 
+function cloneProfile(profile: ScoringProfile): ScoringProfile {
+  const copy = JSON.parse(JSON.stringify(profile)) as ScoringProfile;
+  return {
+    ...copy,
+    multiplierMode: copy.multiplierMode ?? "LINEAR",
+    fff: copy.fff ?? { mode: "TOP_3", bonusPoints: [...copy.fffBonusPoints] as [number, number, number] },
+    overrides: {},
+  };
+}
+
+function createFreshProfile(): ScoringProfile {
+  const fresh = createDefaultScoringProfile(`scoring_${Date.now()}`);
+  fresh.name = "New Profile";
+  fresh.multiplierMode = "LINEAR";
+  fresh.fff = { mode: "TOP_3", bonusPoints: [250, 150, 100] };
+  fresh.overrides = {};
+  return fresh;
+}
+
+function serializeProfileRules(profile: ScoringProfile): string {
+  return JSON.stringify({
+    name: profile.name,
+    basePoints: profile.basePoints,
+    multiplier: profile.multiplier,
+    multiplierMode: profile.multiplierMode ?? "LINEAR",
+    endMultiplier: profile.endMultiplier,
+    multiplierStep: profile.multiplierStep,
+    baseWeight: profile.baseWeight,
+    timeWeight: profile.timeWeight,
+    fff: profile.fff ?? { mode: "TOP_3", bonusPoints: profile.fffBonusPoints },
+  });
+}
+
+function isDefaultEmptyProfile(profile: ScoringProfile): boolean {
+  const fresh = createFreshProfile();
+  return (
+    profile.name === fresh.name &&
+    serializeProfileRules({ ...profile, name: fresh.name }) === serializeProfileRules(fresh)
+  );
+}
+
+type PendingProfileAction =
+  | { kind: "new-profile" }
+  | { kind: "switch-profile"; targetProfileId: string };
+
+interface PendingPromptState {
+  action: PendingProfileAction;
+  mode: "unsaved-invalid" | "unsaved-switch" | "saved-dirty";
+}
+
 export function ScoringEditor({
   db,
   profiles,
@@ -26,62 +84,325 @@ export function ScoringEditor({
 }: ScoringEditorProps) {
   const active = profiles.find((p) => p.id === selectedProfileId) ?? profiles[0] ?? null;
   const [draft, setDraft] = useState<ScoringProfile>(() =>
-    active
-      ? (JSON.parse(JSON.stringify(active)) as ScoringProfile)
-      : createDefaultScoringProfile()
+    active ? cloneProfile(active) : createFreshProfile()
   );
-  const [sourceId, setSourceId] = useState<string | null>(active?.id ?? null);
+  const [draftSourceId, setDraftSourceId] = useState<string | null>(active?.id ?? null);
+  const [syncedPropId, setSyncedPropId] = useState<string | null>(active?.id ?? null);
+  const [bankOverrides, setBankOverrides] = useState<Record<string, QuestionScoringOverride>>({});
+  const [overridesDirty, setOverridesDirty] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<PendingPromptState | null>(null);
 
-  if (active && active.id !== sourceId) {
-    setDraft(JSON.parse(JSON.stringify(active)) as ScoringProfile);
-    setSourceId(active.id);
+  if (active && active.id !== syncedPropId) {
+    setDraft(cloneProfile(active));
+    setDraftSourceId(active.id);
+    setSyncedPropId(active.id);
     setErrors([]);
     setNotice(null);
+    setPendingPrompt(null);
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeBank) {
+      setBankOverrides({});
+      setOverridesDirty(false);
+      return;
+    }
+    void (async () => {
+      const record = await db.getBankScoringOverrides(activeBank.id);
+      if (cancelled) return;
+      setBankOverrides(record?.overrides ?? {});
+      setOverridesDirty(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [db, activeBank]);
+
+  const sourceProfile = draftSourceId ? profiles.find((p) => p.id === draftSourceId) ?? null : null;
+  const isUnsavedDraft = sourceProfile === null;
+  const isSavedDirty =
+    sourceProfile !== null &&
+    serializeProfileRules(draft) !== serializeProfileRules(sourceProfile);
+
+  const speedPercent = Math.round(
+    (draft.baseWeight + draft.timeWeight > 0
+      ? draft.timeWeight / (draft.baseWeight + draft.timeWeight)
+      : 0.5) * 100
+  );
+  const fff: FffConfig = draft.fff ?? {
+    mode: "TOP_3",
+    bonusPoints: [...draft.fffBonusPoints] as [number, number, number],
+  };
+  const multiplierMode: MultiplierMode = draft.multiplierMode ?? "LINEAR";
+  const hasCustomMultiplierOverride = Object.values(bankOverrides).some(
+    (ov) => ov.multiplier !== undefined
+  );
+
+  const previewInstant = computeScorePoints({
+    basePoints: draft.basePoints,
+    multiplier: draft.multiplier,
+    baseWeight: draft.baseWeight,
+    timeWeight: draft.timeWeight,
+    elapsedMs: 0,
+    durationMs: 20_000,
+    bonus: 0,
+  }).pointsAwarded;
+  const previewHalf = computeScorePoints({
+    basePoints: draft.basePoints,
+    multiplier: draft.multiplier,
+    baseWeight: draft.baseWeight,
+    timeWeight: draft.timeWeight,
+    elapsedMs: 10_000,
+    durationMs: 20_000,
+    bonus: 0,
+  }).pointsAwarded;
+  const previewLast = computeScorePoints({
+    basePoints: draft.basePoints,
+    multiplier: draft.multiplier,
+    baseWeight: draft.baseWeight,
+    timeWeight: draft.timeWeight,
+    elapsedMs: 20_000,
+    durationMs: 20_000,
+    bonus: 0,
+  }).pointsAwarded;
+
+  const normalizeCandidateProfile = (source: ScoringProfile): ScoringProfile => {
+    const resolvedFff: FffConfig = source.fff ?? {
+      mode: "TOP_3",
+      bonusPoints: [...source.fffBonusPoints] as [number, number, number],
+    };
+    const fffTuple: [number, number, number] =
+      resolvedFff.mode === "TOP_3"
+        ? resolvedFff.bonusPoints
+        : [
+            computeFffBonus(1, 5, { ...source, fff: resolvedFff }),
+            computeFffBonus(2, 5, { ...source, fff: resolvedFff }),
+            computeFffBonus(3, 5, { ...source, fff: resolvedFff }),
+          ];
+    return {
+      ...source,
+      fff: resolvedFff,
+      fffBonusPoints: fffTuple,
+      overrides: {},
+      updatedAtMs: Date.now(),
+    };
+  };
+
+  const executeAction = (
+    action: PendingProfileAction,
+    nextNotice: string | null = null,
+    list: ScoringProfile[] = profiles
+  ) => {
+    if (action.kind === "new-profile") {
+      const fresh = createFreshProfile();
+      setDraft(fresh);
+      setDraftSourceId(null);
+      setErrors([]);
+      setNotice(nextNotice);
+      return;
+    }
+    const found = list.find((p) => p.id === action.targetProfileId);
+    if (!found) return;
+    onSelectProfile(found.id);
+    setSyncedPropId(found.id);
+    setDraft(cloneProfile(found));
+    setDraftSourceId(found.id);
+    setErrors([]);
+    setNotice(nextNotice);
+  };
+
+  const persistProfileAndOverrides = async (candidate: ScoringProfile) => {
+    const res = validateScoringProfile(normalizeCandidateProfile(candidate));
+    if (!res.valid) {
+      return res;
+    }
+    await db.saveScoringProfile(res.profile);
+    if (activeBank && overridesDirty) {
+      await db.saveBankScoringOverrides(activeBank.id, bankOverrides);
+      setOverridesDirty(false);
+    }
+    const next = await db.listScoringProfiles();
+    return { valid: true as const, profile: res.profile, next };
+  };
 
   const handleSave = async () => {
     setErrors([]);
     setNotice(null);
-    const candidate: ScoringProfile = {
-      ...draft,
-      updatedAtMs: Date.now(),
-    };
-    const res = validateScoringProfile(candidate);
+    const res = await persistProfileAndOverrides(draft);
     if (!res.valid) {
       setErrors(res.errors);
       return;
     }
-    await db.saveScoringProfile(res.profile);
-    const next = await db.listScoringProfiles();
-    setDraft(res.profile);
-    setSourceId(res.profile.id);
-    onProfilesChanged(next, res.profile.id);
-    setNotice("Scoring profile saved (question sheet untouched).");
+    setDraft(cloneProfile(res.profile));
+    setDraftSourceId(res.profile.id);
+    setSyncedPropId(res.profile.id);
+    onProfilesChanged(res.next, res.profile.id);
+    setNotice(
+      activeBank && overridesDirty
+        ? "Scoring profile and per-question overrides saved."
+        : "Scoring profile saved (reusable presets never include per-question overrides)."
+    );
   };
 
-  const handleNewProfile = () => {
-    const fresh = createDefaultScoringProfile(`scoring_${Date.now()}`);
-    fresh.name = "Custom Scoring";
-    setDraft(fresh);
-    setSourceId(fresh.id);
+  const handleNewProfile = async () => {
+    if (isUnsavedDraft && isDefaultEmptyProfile(draft)) {
+      return;
+    }
+    if (isUnsavedDraft) {
+      const res = await persistProfileAndOverrides(draft);
+      if (!res.valid) {
+        setErrors(res.errors);
+        setNotice(null);
+        setPendingPrompt({ action: { kind: "new-profile" }, mode: "unsaved-invalid" });
+        return;
+      }
+      setSyncedPropId(res.profile.id);
+      onProfilesChanged(res.next, res.profile.id);
+      executeAction({ kind: "new-profile" }, "Previous profile saved.", res.next);
+      return;
+    }
+    if (isSavedDirty) {
+      setPendingPrompt({ action: { kind: "new-profile" }, mode: "saved-dirty" });
+      return;
+    }
+    executeAction({ kind: "new-profile" }, null);
+  };
+
+  const handleSelectProfileChange = (targetValue: string) => {
+    const currentValue = isUnsavedDraft ? draft.id : (draftSourceId ?? "");
+    if (targetValue === currentValue) {
+      return;
+    }
+    const action: PendingProfileAction = { kind: "switch-profile", targetProfileId: targetValue };
+    if (isUnsavedDraft && isDefaultEmptyProfile(draft)) {
+      executeAction(action, null);
+      return;
+    }
+    if (isUnsavedDraft) {
+      setPendingPrompt({ action, mode: "unsaved-switch" });
+      return;
+    }
+    if (isSavedDirty) {
+      setPendingPrompt({ action, mode: "saved-dirty" });
+      return;
+    }
+    executeAction(action, null);
+  };
+
+  const handlePromptSaveAndContinue = async () => {
+    if (!pendingPrompt) return;
+    const { action } = pendingPrompt;
     setErrors([]);
-    setNotice("Editing a new scoring profile.");
+    setNotice(null);
+    const res = await persistProfileAndOverrides(draft);
+    if (!res.valid) {
+      setPendingPrompt(null);
+      setErrors(res.errors);
+      return;
+    }
+    setPendingPrompt(null);
+    if (action.kind === "new-profile") {
+      setSyncedPropId(res.profile.id);
+      onProfilesChanged(res.next, res.profile.id);
+      executeAction(action, "Previous profile saved.", res.next);
+      return;
+    }
+    const found = res.next.find((p) => p.id === action.targetProfileId);
+    onProfilesChanged(res.next, found?.id ?? res.profile.id);
+    if (found) {
+      setSyncedPropId(found.id);
+      setDraft(cloneProfile(found));
+      setDraftSourceId(found.id);
+      setErrors([]);
+      setNotice("Previous profile saved.");
+    }
+  };
+
+  const handlePromptDiscardAndContinue = () => {
+    if (!pendingPrompt) return;
+    const { action } = pendingPrompt;
+    setPendingPrompt(null);
+    executeAction(action, null);
+  };
+
+  const applyPreset = (preset: ScoringPreset) => {
+    setDraft({
+      ...draft,
+      basePoints: preset.basePoints,
+      multiplier: preset.multiplier,
+      multiplierMode: preset.multiplierMode,
+      endMultiplier: preset.endMultiplier,
+      multiplierStep: preset.multiplierStep,
+      baseWeight: preset.baseWeight,
+      timeWeight: preset.timeWeight,
+      fff: JSON.parse(JSON.stringify(preset.fff)) as FffConfig,
+      fffBonusPoints:
+        preset.fff.mode === "TOP_3" ? [...preset.fff.bonusPoints] as [number, number, number] : draft.fffBonusPoints,
+    });
+    setNotice(`Applied "${preset.name}" preset. Save to keep it.`);
+  };
+
+  const setSpeedPercent = (percent: number) => {
+    const clamped = Math.min(100, Math.max(0, percent));
+    const timeWeight = Math.round(clamped) / 100;
+    const baseWeight = Math.round((1 - timeWeight) * 100) / 100;
+    setDraft({ ...draft, baseWeight, timeWeight });
+  };
+
+  const updateOverride = (questionId: string, patch: Partial<QuestionScoringOverride>) => {
+    const nextOv = { ...bankOverrides };
+    const merged: QuestionScoringOverride = {
+      ...(nextOv[questionId] ?? {}),
+      ...patch,
+    };
+    if (merged.basePoints === undefined && merged.multiplier === undefined) {
+      delete nextOv[questionId];
+    } else {
+      nextOv[questionId] = merged;
+    }
+    setBankOverrides(nextOv);
+    setOverridesDirty(true);
   };
 
   return (
     <div className="card">
-      <div className="row-between" style={{ marginBottom: 12 }}>
+      <div className="row-between" style={{ marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h2 style={{ margin: 0 }}>Points & Scoring Editor</h2>
+          <h2 style={{ margin: 0 }}>Points &amp; Scoring Editor</h2>
           <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-            Configure base points, speed weighting, multipliers, and fastest-finger bonuses independently from question sheets.
+            Choose a preset or create your own reusable scoring profile. Per-question tweaks are
+            saved separately for each question sheet.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={handleNewProfile}>
-          + New Profile
-        </button>
+        <div className="row" style={{ alignItems: "center", gap: 8 }}>
+          <select
+            id="scoring-select"
+            aria-label="Saved Profiles"
+            value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+            onChange={(e) => handleSelectProfileChange(e.target.value)}
+          >
+            {isUnsavedDraft && (
+              <option value={draft.id}>
+                {draft.name.trim() || "New Profile"} (unsaved)
+              </option>
+            )}
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void handleNewProfile()}
+          >
+            + New Profile
+          </button>
+        </div>
       </div>
 
       {errors.length > 0 && (
@@ -95,147 +416,327 @@ export function ScoringEditor({
       )}
       {notice && <div className="banner-info">{notice}</div>}
 
-      <div className="row">
-        <div className="field" style={{ flex: "1 1 220px" }}>
-          <label htmlFor="scoring-select">Saved Profiles</label>
+      <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+          <strong>Quick Presets</strong>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {SCORING_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="btn btn-secondary btn-sm"
+                title={preset.description}
+                onClick={() => applyPreset(preset)}
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="row" style={{ gap: 12 }}>
+          <div className="field" style={{ flex: "2 1 240px", marginBottom: 0 }}>
+            <label htmlFor="scoring-name">Profile Name</label>
+            <input
+              id="scoring-name"
+              type="text"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </div>
+          <div className="field" style={{ flex: "1 1 180px", marginBottom: 0 }}>
+            <label htmlFor="base-points">Base Points (100–10000)</label>
+            <input
+              id="base-points"
+              type="number"
+              min={100}
+              max={10000}
+              value={draft.basePoints}
+              onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 4 }}>
+          <label htmlFor="speed-bonus-slider">
+            <strong>Speed Bonus Share: {speedPercent}%</strong>
+          </label>
+          <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+            {100 - speedPercent}% accuracy · {speedPercent}% speed
+          </span>
+        </div>
+        <p style={{ margin: "0 0 8px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+          Controls how much of Base Points depends on answering quickly. At 0%, every correct
+          answer earns full points. At 100%, points scale linearly from full (instant) to 0 (last
+          second).
+        </p>
+        <input
+          id="speed-bonus-slider"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={speedPercent}
+          onChange={(e) => setSpeedPercent(Number(e.target.value))}
+          style={{ width: "100%" }}
+        />
+        <div className="row" style={{ marginTop: 8, gap: 16, fontSize: "0.85rem" }}>
+          <span>
+            Instant answer: <strong>{previewInstant}</strong>
+          </span>
+          <span>
+            Halfway: <strong>{previewHalf}</strong>
+          </span>
+          <span>
+            Last second: <strong>{previewLast}</strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+          <strong>Question Multiplier</strong>
+          {hasCustomMultiplierOverride && (
+            <span className="pill">Custom per-question multipliers active</span>
+          )}
+        </div>
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          <div className="field" style={{ flex: "1 1 220px", marginBottom: 0 }}>
+            <label htmlFor="multiplier-mode">Multiplier Mode</label>
+            <select
+              id="multiplier-mode"
+              value={multiplierMode}
+              onChange={(e) => {
+                const nextMode = e.target.value as MultiplierMode;
+                setDraft({
+                  ...draft,
+                  multiplierMode: nextMode,
+                  endMultiplier:
+                    nextMode === "INCREASING_LIMIT" ? (draft.endMultiplier ?? Math.max(2, draft.multiplier)) : draft.endMultiplier,
+                  multiplierStep:
+                    nextMode === "INCREASING_STEP" ? (draft.multiplierStep ?? 0.5) : draft.multiplierStep,
+                });
+              }}
+            >
+              <option value="LINEAR">Linear (same multiplier for all)</option>
+              <option value="INCREASING_LIMIT">Increasing (ramp to upper limit)</option>
+              <option value="INCREASING_STEP">Increasing (fixed step per question)</option>
+            </select>
+          </div>
+          <div className="field" style={{ flex: "1 1 140px", marginBottom: 0 }}>
+            <label htmlFor="multiplier">
+              {multiplierMode === "LINEAR" ? "Multiplier (0.5–10)" : "Start Multiplier"}
+            </label>
+            <input
+              id="multiplier"
+              type="number"
+              step="0.25"
+              min={0.5}
+              max={10}
+              value={draft.multiplier}
+              onChange={(e) => setDraft({ ...draft, multiplier: Number(e.target.value) })}
+            />
+          </div>
+          {multiplierMode === "INCREASING_LIMIT" && (
+            <div className="field" style={{ flex: "1 1 140px", marginBottom: 0 }}>
+              <label htmlFor="end-multiplier">End Multiplier (last Q)</label>
+              <input
+                id="end-multiplier"
+                type="number"
+                step="0.25"
+                min={0.5}
+                max={10}
+                value={draft.endMultiplier ?? 2}
+                onChange={(e) => setDraft({ ...draft, endMultiplier: Number(e.target.value) })}
+              />
+            </div>
+          )}
+          {multiplierMode === "INCREASING_STEP" && (
+            <div className="field" style={{ flex: "1 1 140px", marginBottom: 0 }}>
+              <label htmlFor="multiplier-step">Step per Question (+)</label>
+              <input
+                id="multiplier-step"
+                type="number"
+                step="0.25"
+                min={0}
+                max={5}
+                value={draft.multiplierStep ?? 0.5}
+                onChange={(e) => setDraft({ ...draft, multiplierStep: Number(e.target.value) })}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+          <strong>Fastest Finger First (Bonus Points)</strong>
           <select
-            id="scoring-select"
-            value={active?.id ?? ""}
+            id="fff-mode"
+            aria-label="Fastest Finger First Mode"
+            value={fff.mode}
             onChange={(e) => {
-              onSelectProfile(e.target.value);
-              const found = profiles.find((p) => p.id === e.target.value);
-              if (found) {
-                setDraft(JSON.parse(JSON.stringify(found)) as ScoringProfile);
-                setSourceId(found.id);
+              const mode = e.target.value as FffConfig["mode"];
+              if (mode === "TOP_3") {
+                setDraft({
+                  ...draft,
+                  fff: { mode: "TOP_3", bonusPoints: [...draft.fffBonusPoints] as [number, number, number] },
+                });
+              } else if (mode === "TOP_N_DECAY") {
+                setDraft({
+                  ...draft,
+                  fff: { mode: "TOP_N_DECAY", maxBonus: 500, topN: 5 },
+                });
+              } else {
+                setDraft({
+                  ...draft,
+                  fff: { mode: "AUTO", maxBonus: 500 },
+                });
               }
             }}
           >
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            <option value="TOP_3">Top 3 (custom bonuses)</option>
+            <option value="TOP_N_DECAY">Top N Decay (max bonus + count)</option>
+            <option value="AUTO">Auto (all correct decay to 0)</option>
           </select>
         </div>
-        <div className="field" style={{ flex: "2 1 240px" }}>
-          <label htmlFor="scoring-name">Profile Name</label>
-          <input
-            id="scoring-name"
-            type="text"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-        </div>
-      </div>
 
-      <div className="row">
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="base-points">Base Points (100–10000)</label>
-          <input
-            id="base-points"
-            type="number"
-            min={100}
-            max={10000}
-            value={draft.basePoints}
-            onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="multiplier">Multiplier (0.5–10)</label>
-          <input
-            id="multiplier"
-            type="number"
-            step="0.5"
-            min={0.5}
-            max={10}
-            value={draft.multiplier}
-            onChange={(e) => setDraft({ ...draft, multiplier: Number(e.target.value) })}
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="base-weight">Base Weight</label>
-          <input
-            id="base-weight"
-            type="number"
-            step="0.1"
-            min={0}
-            value={draft.baseWeight}
-            onChange={(e) => setDraft({ ...draft, baseWeight: Number(e.target.value) })}
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="time-weight">Time Weight</label>
-          <input
-            id="time-weight"
-            type="number"
-            step="0.1"
-            min={0}
-            value={draft.timeWeight}
-            onChange={(e) => setDraft({ ...draft, timeWeight: Number(e.target.value) })}
-          />
-        </div>
-      </div>
+        {fff.mode === "TOP_3" && (
+          <div className="row" style={{ gap: 12 }}>
+            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+              <label htmlFor="fff-1">#1 Bonus</label>
+              <input
+                id="fff-1"
+                type="number"
+                min={0}
+                value={fff.bonusPoints[0]}
+                onChange={(e) => {
+                  const next: [number, number, number] = [
+                    Number(e.target.value),
+                    fff.bonusPoints[1],
+                    fff.bonusPoints[2],
+                  ];
+                  setDraft({ ...draft, fffBonusPoints: next, fff: { mode: "TOP_3", bonusPoints: next } });
+                }}
+              />
+            </div>
+            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+              <label htmlFor="fff-2">#2 Bonus</label>
+              <input
+                id="fff-2"
+                type="number"
+                min={0}
+                value={fff.bonusPoints[1]}
+                onChange={(e) => {
+                  const next: [number, number, number] = [
+                    fff.bonusPoints[0],
+                    Number(e.target.value),
+                    fff.bonusPoints[2],
+                  ];
+                  setDraft({ ...draft, fffBonusPoints: next, fff: { mode: "TOP_3", bonusPoints: next } });
+                }}
+              />
+            </div>
+            <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+              <label htmlFor="fff-3">#3 Bonus</label>
+              <input
+                id="fff-3"
+                type="number"
+                min={0}
+                value={fff.bonusPoints[2]}
+                onChange={(e) => {
+                  const next: [number, number, number] = [
+                    fff.bonusPoints[0],
+                    fff.bonusPoints[1],
+                    Number(e.target.value),
+                  ];
+                  setDraft({ ...draft, fffBonusPoints: next, fff: { mode: "TOP_3", bonusPoints: next } });
+                }}
+              />
+            </div>
+          </div>
+        )}
 
-      <div className="row">
-        <div className="field" style={{ flex: 1 }}>
-          <label>Fastest-Finger #1 Bonus</label>
-          <input
-            type="number"
-            min={0}
-            value={draft.fffBonusPoints[0]}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                fffBonusPoints: [
-                  Number(e.target.value),
-                  draft.fffBonusPoints[1],
-                  draft.fffBonusPoints[2],
-                ],
-              })
-            }
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label>Fastest-Finger #2 Bonus</label>
-          <input
-            type="number"
-            min={0}
-            value={draft.fffBonusPoints[1]}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                fffBonusPoints: [
-                  draft.fffBonusPoints[0],
-                  Number(e.target.value),
-                  draft.fffBonusPoints[2],
-                ],
-              })
-            }
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label>Fastest-Finger #3 Bonus</label>
-          <input
-            type="number"
-            min={0}
-            value={draft.fffBonusPoints[2]}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                fffBonusPoints: [
-                  draft.fffBonusPoints[0],
-                  draft.fffBonusPoints[1],
-                  Number(e.target.value),
-                ],
-              })
-            }
-          />
-        </div>
+        {fff.mode === "TOP_N_DECAY" && (
+          <div>
+            <div className="row" style={{ gap: 12 }}>
+              <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor="fff-max-bonus">Highest Bonus (#1)</label>
+                <input
+                  id="fff-max-bonus"
+                  type="number"
+                  min={0}
+                  value={fff.maxBonus}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      fff: { ...fff, maxBonus: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+              <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+                <label htmlFor="fff-top-n">Top Participants (N)</label>
+                <input
+                  id="fff-top-n"
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={fff.topN}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      fff: { ...fff, topN: Number(e.target.value) },
+                    })
+                  }
+                />
+              </div>
+            </div>
+            <p style={{ margin: "8px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              Preview:{" "}
+              {Array.from({ length: Math.min(5, Math.max(1, fff.topN)) }, (_, idx) => {
+                const r = idx + 1;
+                return `#${r}: +${computeFffBonus(r, fff.topN, { ...draft, fff })}`;
+              }).join(" · ")}
+              {fff.topN > 5 ? ` · … · #${fff.topN}: +${computeFffBonus(fff.topN, fff.topN, { ...draft, fff })}` : ""}
+            </p>
+          </div>
+        )}
+
+        {fff.mode === "AUTO" && (
+          <div>
+            <div className="field" style={{ maxWidth: 240, marginBottom: 6 }}>
+              <label htmlFor="fff-auto-max">Highest Bonus (#1)</label>
+              <input
+                id="fff-auto-max"
+                type="number"
+                min={0}
+                value={fff.maxBonus}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    fff: { mode: "AUTO", maxBonus: Number(e.target.value) },
+                  })
+                }
+              />
+            </div>
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              Decreases linearly across all players who answer correctly. Fastest gets +
+              {fff.maxBonus}; slowest correct player gets +0.
+            </p>
+          </div>
+        )}
       </div>
 
       {activeBank && activeBank.questions.length > 0 && (
         <div className="card-subtle" style={{ marginBottom: 14 }}>
-          <strong>Per-Question Scoring Overrides ({activeBank.title})</strong>
+          <div className="row-between" style={{ marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
+            <strong>Per-Question Customizations ({activeBank.title})</strong>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              Saved for this question sheet only — never stored in global presets.
+            </span>
+          </div>
           <div className="table-scroll" style={{ marginTop: 8 }}>
             <table className="data-table">
               <thead>
@@ -247,7 +748,13 @@ export function ScoringEditor({
               </thead>
               <tbody>
                 {activeBank.questions.map((q, idx) => {
-                  const ov = draft.overrides[q.id] ?? {};
+                  const ov = bankOverrides[q.id] ?? {};
+                  const computed = resolveQuestionScoring(
+                    q.id,
+                    { ...draft, overrides: {} },
+                    idx,
+                    activeBank.questions.length
+                  );
                   return (
                     <tr key={q.id}>
                       <td>
@@ -256,34 +763,26 @@ export function ScoringEditor({
                       <td>
                         <input
                           type="number"
-                          placeholder={String(draft.basePoints)}
+                          placeholder={String(computed.basePoints)}
                           value={ov.basePoints ?? ""}
-                          onChange={(e) => {
-                            const nextOv = { ...draft.overrides };
-                            const val = e.target.value === "" ? undefined : Number(e.target.value);
-                            nextOv[q.id] = { ...ov, basePoints: val };
-                            if (nextOv[q.id]?.basePoints === undefined && nextOv[q.id]?.multiplier === undefined) {
-                              delete nextOv[q.id];
-                            }
-                            setDraft({ ...draft, overrides: nextOv });
-                          }}
+                          onChange={(e) =>
+                            updateOverride(q.id, {
+                              basePoints: e.target.value === "" ? undefined : Number(e.target.value),
+                            })
+                          }
                         />
                       </td>
                       <td>
                         <input
                           type="number"
-                          step="0.5"
-                          placeholder={String(draft.multiplier)}
+                          step="0.25"
+                          placeholder={String(computed.multiplier)}
                           value={ov.multiplier ?? ""}
-                          onChange={(e) => {
-                            const nextOv = { ...draft.overrides };
-                            const val = e.target.value === "" ? undefined : Number(e.target.value);
-                            nextOv[q.id] = { ...ov, multiplier: val };
-                            if (nextOv[q.id]?.basePoints === undefined && nextOv[q.id]?.multiplier === undefined) {
-                              delete nextOv[q.id];
-                            }
-                            setDraft({ ...draft, overrides: nextOv });
-                          }}
+                          onChange={(e) =>
+                            updateOverride(q.id, {
+                              multiplier: e.target.value === "" ? undefined : Number(e.target.value),
+                            })
+                          }
                         />
                       </td>
                     </tr>
@@ -296,10 +795,116 @@ export function ScoringEditor({
       )}
 
       <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn btn-primary" onClick={handleSave}>
+        <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
           Save Scoring Profile
         </button>
       </div>
+
+      {pendingPrompt && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Unsaved Profile Changes"
+        >
+          <div className="modal-panel">
+            {pendingPrompt.mode === "unsaved-invalid" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Profile is incomplete</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  Fix the validation errors above before saving, or discard this unsaved profile.
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Keep Editing
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    Discard &amp; Start New
+                  </button>
+                </div>
+              </>
+            )}
+
+            {pendingPrompt.mode === "unsaved-switch" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Save unsaved profile?</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  You have unsaved changes on &ldquo;{draft.name.trim() || "New Profile"}&rdquo;.
+                  Save it before switching, or discard it.
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    Discard &amp; Switch
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handlePromptSaveAndContinue()}
+                  >
+                    Save &amp; Switch
+                  </button>
+                </div>
+              </>
+            )}
+
+            {pendingPrompt.mode === "saved-dirty" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Update existing profile?</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  You have unsaved changes to &ldquo;{sourceProfile?.name ?? draft.name}&rdquo;.
+                  Update it or revert your changes?
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    {pendingPrompt.action.kind === "new-profile"
+                      ? "Revert & Start New"
+                      : "Revert & Switch"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handlePromptSaveAndContinue()}
+                  >
+                    {pendingPrompt.action.kind === "new-profile"
+                      ? "Update & Start New"
+                      : "Update & Switch"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
