@@ -551,19 +551,106 @@ textarea {
   background: var(--bg-muted);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 18px;
-  margin-bottom: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.question-card .field {
+  margin-bottom: 10px;
 }
 
 .question-card-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--border);
+}
+
+.question-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.question-header-controls select {
+  min-height: 36px;
+  padding-block: 6px;
+  font-size: 0.875rem;
+}
+
+.btn-icon-remove {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 1.1rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.sheet-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.two-col-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.three-col-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.three-col-fields .field,
+.two-col-fields .field {
+  margin-bottom: 0;
+}
+
+.three-col-fields .field label,
+.two-col-fields .field label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.image-fields-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.image-fields-row .field {
+  margin-bottom: 0;
+}
+
+@media (max-width: 720px) {
+  .sheet-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sheet-actions-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+  .two-col-fields,
+  .three-col-fields,
+  .image-fields-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .question-badge {
