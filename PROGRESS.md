@@ -192,3 +192,10 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   3. `deploy-pages` and `deploy-render` (via `secrets.RENDER_DEPLOY_HOOK_URL`, `autoDeploy: false` in `render.yaml`) run after `promote-to-master`.
   4. `smoke-test` runs `npm run smoke-test` verifying live `/health`, `/api/ice-servers` (`hasTurn: true` + CORS), WSS `/ws`, and GitHub Pages JS bundle.
 - **Dry-run verified:** `node scripts/promote-master.mjs . <scratch>` produced 49 clean production files with zero test/agent-log files.
+
+### Fix: `github-pages` Environment Protection Rule (`fix/ci-cd-pages-env`)
+- **Cause:** `deploy-pages` ran inside the `dev` workflow run, which GitHub rejects because the `github-pages` environment only allows deployments from `master`/`main`.
+- **Fix (`.github/workflows/ci-cd.yml`):**
+  - Added `actions: write` permission.
+  - Restricted `Upload Pages artifact`, `deploy-pages`, `deploy-render`, and `smoke-test` to `refs/heads/master` / `refs/heads/main`.
+  - After `promote-to-master` pushes clean production files to `master`, it dispatches `ci-cd.yml` on `ref: "master"` via the GitHub Actions REST API so the deployment runs from `master` without weakening environment protection rules.

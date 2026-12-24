@@ -14,6 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pages: write
   id-token: write
@@ -58,7 +59,7 @@ jobs:
         run: npm run build
 
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
         uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist
@@ -82,6 +83,8 @@ jobs:
           cache: npm
 
       - name: Sync production files (no tests, no agent logs) into master
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -99,17 +102,27 @@ jobs:
             git commit -m "Promote verified build from dev (${SHORT_SHA})"
             git push origin HEAD:master
             echo "Promoted production files to master."
+            popd > /dev/null
+
+            echo "Dispatching CI/CD workflow on master to deploy GitHub Pages & Render..."
+            curl --fail --silent --show-error -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci-cd.yml/dispatches" \
+              -d '{"ref":"master"}'
+            echo "Dispatched ci-cd.yml on master."
           else
             echo "No production file changes to promote to master."
+            popd > /dev/null
           fi
-          popd > /dev/null
 
           git worktree remove --force ../master-wt
 
   deploy-pages:
     name: Deploy Client (GitHub Pages)
-    if: always() && github.event_name != 'pull_request' && needs.ci.result == 'success' && (needs.promote-to-master.result == 'success' || needs.promote-to-master.result == 'skipped')
-    needs: [ci, promote-to-master]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    needs: ci
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
@@ -123,8 +136,8 @@ jobs:
 
   deploy-render:
     name: Trigger Signaling Deploy (Render)
-    if: always() && github.event_name != 'pull_request' && needs.ci.result == 'success' && (needs.promote-to-master.result == 'success' || needs.promote-to-master.result == 'skipped')
-    needs: [ci, promote-to-master]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Render Deploy Hook
@@ -141,7 +154,7 @@ jobs:
 
   smoke-test:
     name: Post-Deploy Smoke Test
-    if: always() && github.event_name != 'pull_request' && needs.deploy-pages.result == 'success' && needs.deploy-render.result == 'success'
+    if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && needs.deploy-pages.result == 'success' && needs.deploy-render.result == 'success'
     needs: [deploy-pages, deploy-render]
     runs-on: ubuntu-latest
     steps:
