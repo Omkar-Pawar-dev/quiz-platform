@@ -36,6 +36,7 @@ export interface HostStageProps {
   initialForceRelay?: boolean;
   forceRelay?: boolean;
   onOpenHistory?: () => void;
+  onOpenEditor?: () => void;
 }
 
 const TILE_SHAPES = ["▲", "◆", "●", "■", "★", "⬟"];
@@ -60,6 +61,7 @@ export function HostStage({
   initialForceRelay = false,
   forceRelay: forceRelayProp,
   onOpenHistory,
+  onOpenEditor,
 }: HostStageProps) {
   const forceRelay = forceRelayProp ?? initialForceRelay;
   const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
@@ -564,6 +566,24 @@ export function HostStage({
               </select>
             </div>
           </div>
+
+          {banks.length === 0 && (
+            <div className="banner-info" style={{ marginTop: 4 }}>
+              You don&apos;t have any question sheets yet.{" "}
+              {onOpenEditor ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginLeft: 8 }}
+                  onClick={onOpenEditor}
+                >
+                  Create Question Sheet →
+                </button>
+              ) : (
+                "Open Question Editor to create or import a sheet."
+              )}
+            </div>
+          )}
 
           <button
             type="button"
