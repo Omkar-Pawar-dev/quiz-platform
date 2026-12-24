@@ -17,6 +17,7 @@ import {
   type QuestionType,
 } from "@quiz-platform/shared";
 import { type QuizDb, processImageUpload } from "../../storage/quizDb.js";
+import { EditorLayout, type EditorSidebarSection } from "./EditorSidebar.js";
 
 export interface QuestionEditorProps {
   db: QuizDb;
@@ -501,7 +502,17 @@ export function QuestionEditor({
     setNotice(`Imported ${check.bank.questions.length} question(s) from CSV.`);
   };
 
+  const sidebarSections: EditorSidebarSection[] = [
+    { id: "qe-sheet-manager", label: "Sheet Manager" },
+    ...draft.questions.map((q, idx) => ({
+      id: `qe-question-${q.id}`,
+      label: `Q${idx + 1}: ${q.prompt.trim() || "Untitled"}`,
+    })),
+    { id: "qe-actions", label: "Save & Actions" },
+  ];
+
   return (
+    <EditorLayout title="Questions" sections={sidebarSections}>
     <div className="card">
       <div className="editor-header">
         <div>
@@ -510,32 +521,6 @@ export function QuestionEditor({
             Questions and answers only — points, time limits, and mode rules live in their own tabs.
           </p>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void handleCreateNewBank()}
-          >
-            + New Sheet
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
-            Import CSV
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-            Export CSV
-          </button>
-          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-            Import JSON
-            <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
-          </label>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
-            Export JSON
-          </button>
-        </div>
-      </div>
-
-      <div className="banner-info">
-        Quizzes are saved on this device only (IndexedDB). Clearing <strong>site data</strong> removes them; use Export JSON or CSV for backups.
       </div>
 
       {errors.length > 0 && (
@@ -551,40 +536,72 @@ export function QuestionEditor({
 
       {notice && <div className="banner-info">{notice}</div>}
 
-      <div className="row" style={{ marginBottom: 14 }}>
-        <div className="field" style={{ flex: "1 1 220px", marginBottom: 0 }}>
-          <label htmlFor="saved-bank-select">Saved Sheets</label>
-          <select
-            id="saved-bank-select"
-            value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
-            onChange={(e) => handleSelectBankChange(e.target.value)}
-          >
-            {isUnsavedDraft && (
-              <option value={draft.id}>
-                {draft.title.trim() || "New Quiz Sheet"} (unsaved)
-              </option>
-            )}
-            {banks.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.title} ({b.questions.length} Qs)
-              </option>
-            ))}
-          </select>
+      <section id="qe-sheet-manager" className="card-subtle" style={{ marginBottom: 16 }}>
+        <div className="row-between" style={{ marginBottom: 12, gap: 10 }}>
+          <strong>Sheet Manager</strong>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void handleCreateNewBank()}
+            >
+              + New Sheet
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
+              Import CSV
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
+              Export CSV
+            </button>
+            <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+              Import JSON
+              <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
+            </label>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
+              Export JSON
+            </button>
+          </div>
         </div>
-        <div className="field" style={{ flex: "2 1 280px", marginBottom: 0 }}>
-          <label htmlFor="bank-title-input">Sheet Title</label>
-          <input
-            id="bank-title-input"
-            type="text"
-            value={draft.title}
-            maxLength={200}
-            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-          />
+
+        <div className="row" style={{ marginBottom: 10 }}>
+          <div className="field" style={{ flex: "1 1 220px", marginBottom: 0 }}>
+            <label htmlFor="saved-bank-select">Saved Sheets</label>
+            <select
+              id="saved-bank-select"
+              value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+              onChange={(e) => handleSelectBankChange(e.target.value)}
+            >
+              {isUnsavedDraft && (
+                <option value={draft.id}>
+                  {draft.title.trim() || "New Quiz Sheet"} (unsaved)
+                </option>
+              )}
+              {banks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title} ({b.questions.length} Qs)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field" style={{ flex: "2 1 280px", marginBottom: 0 }}>
+            <label htmlFor="bank-title-input">Sheet Title</label>
+            <input
+              id="bank-title-input"
+              type="text"
+              value={draft.title}
+              maxLength={200}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+            />
+          </div>
         </div>
-      </div>
+
+        <span className="field-hint">
+          Quizzes are saved on this device only (IndexedDB). Clearing <strong>site data</strong> removes them; use Export JSON or CSV for backups.
+        </span>
+      </section>
 
       {draft.questions.map((q, idx) => (
-        <div key={q.id} className="question-card">
+        <div key={q.id} id={`qe-question-${q.id}`} className="question-card">
           <div className="question-card-header">
             <span className="question-badge">Question {idx + 1}</span>
             <div className="row">
@@ -947,7 +964,7 @@ export function QuestionEditor({
         </div>
       ))}
 
-      <div className="editor-footer-bar">
+      <div id="qe-actions" className="editor-footer-bar">
         <button
           type="button"
           className="btn btn-secondary"
@@ -1186,5 +1203,6 @@ export function QuestionEditor({
         </div>
       )}
     </div>
+    </EditorLayout>
   );
 }
