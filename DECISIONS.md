@@ -50,3 +50,7 @@ This log records architectural and implementation fill-in decisions made while b
 - Per explicit user request, `dev` is published to `origin/dev` (including `PROGRESS.md`, `DECISIONS.md`, `SPEC.md`, `.cursor/`, and all tests) so GitHub Actions executes Vitest directly on `dev`.
 - `master` on GitHub stays clean and test-free (and keeps its visitor `README.md` and `SELF_HOSTING.md`), updated automatically by `scripts/promote-master.mjs` in the `promote-to-master` job only after `ci` passes on `dev`.
 - Because pushes made with `GITHUB_TOKEN` do not trigger downstream `on: push` workflows, `deploy-pages`, `deploy-render`, and `smoke-test` run directly in the same `ci-cd.yml` execution after `promote-to-master`.
+
+## GitHub Pages Environment Protection (`fix/ci-cd-pages-env`)
+- Kept GitHub's `github-pages` environment protection rule restricted to `master`/`main` instead of adding `dev`.
+- Updated `promote-to-master` to trigger `ci-cd.yml` on `ref: "master"` via `workflow_dispatch` API (using `GITHUB_TOKEN` with `actions: write`) whenever production files are promoted to `master`.
