@@ -4,6 +4,7 @@ import {
   computeRemainingMs,
   formatCorrectAnswer,
   generateSecureToken,
+  partitionPresetsByScope,
   type HostSessionSnapshot,
   type ModeSettings,
   type Question,
@@ -423,6 +424,26 @@ export function HostStage({
   }
 
   if (!engineState) {
+    const activeBank = banks.find((b) => b.id === selectedBankId) ?? banks[0] ?? null;
+    const activeBankId = activeBank?.id ?? null;
+    const { global: globalProfiles, scoped: scopedProfiles } = partitionPresetsByScope(
+      profiles,
+      activeBankId
+    );
+    const visibleProfiles = [...globalProfiles, ...scopedProfiles];
+    const effectiveSelectedProfileId = visibleProfiles.some((p) => p.id === selectedProfileId)
+      ? selectedProfileId!
+      : visibleProfiles[0]?.id ?? "";
+
+    const { global: globalModes, scoped: scopedModes } = partitionPresetsByScope(
+      modeSettingsList,
+      activeBankId
+    );
+    const visibleModes = [...globalModes, ...scopedModes];
+    const effectiveSelectedModeId = visibleModes.some((m) => m.id === selectedModeId)
+      ? selectedModeId!
+      : visibleModes[0]?.id ?? "";
+
     return (
       <div>
         <div className="banner-warn">
@@ -492,28 +513,54 @@ export function HostStage({
               <label htmlFor="launch-scoring">Scoring Profile</label>
               <select
                 id="launch-scoring"
-                value={selectedProfileId ?? profiles[0]?.id ?? ""}
+                value={effectiveSelectedProfileId}
                 onChange={(e) => onSelectProfile(e.target.value)}
               >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {globalProfiles.length > 0 && (
+                  <optgroup label="Global Presets">
+                    {globalProfiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopedProfiles.length > 0 && (
+                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                    {scopedProfiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
             <div className="field" style={{ flex: "1 1 200px" }}>
               <label htmlFor="launch-mode">Mode Settings</label>
               <select
                 id="launch-mode"
-                value={selectedModeId ?? modeSettingsList[0]?.id ?? ""}
+                value={effectiveSelectedModeId}
                 onChange={(e) => onSelectMode(e.target.value)}
               >
-                {modeSettingsList.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.timeLimitSec}s)
-                  </option>
-                ))}
+                {globalModes.length > 0 && (
+                  <optgroup label="Global Presets">
+                    {globalModes.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.timeLimitSec}s)
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopedModes.length > 0 && (
+                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                    {scopedModes.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} ({m.timeLimitSec}s)
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
           </div>

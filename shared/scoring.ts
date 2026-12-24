@@ -662,6 +662,15 @@ export function validateScoringProfile(
     }
   }
 
+  let scopedBankId: string | undefined;
+  if (input.scopedBankId !== undefined) {
+    if (!isNonEmptyString(input.scopedBankId, MAX_ID_LEN)) {
+      errors.push("scopedBankId must be a non-empty string.");
+    } else {
+      scopedBankId = input.scopedBankId;
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
@@ -683,10 +692,60 @@ export function validateScoringProfile(
       ...(multiplierStep !== undefined ? { multiplierStep } : {}),
       fff: resolvedFff,
       overrides,
+      ...(scopedBankId !== undefined ? { scopedBankId } : {}),
       createdAtMs: input.createdAtMs as number,
       updatedAtMs: input.updatedAtMs as number,
     },
   };
+}
+
+function serializeScoringRuleSignature(profile: ScoringProfile): string {
+  const fff: FffConfig = profile.fff ?? {
+    mode: "TOP_3",
+    bonusPoints: profile.fffBonusPoints,
+  };
+  return JSON.stringify({
+    basePoints: profile.basePoints,
+    multiplier: profile.multiplier,
+    multiplierMode: profile.multiplierMode ?? "LINEAR",
+    endMultiplier: profile.endMultiplier,
+    multiplierStep: profile.multiplierStep,
+    baseWeight: profile.baseWeight,
+    timeWeight: profile.timeWeight,
+    fff,
+  });
+}
+
+export function findDuplicateGlobalScoringProfile(
+  candidate: ScoringProfile,
+  profiles: ScoringProfile[],
+  excludeId?: string
+): ScoringProfile | null {
+  const sig = serializeScoringRuleSignature(candidate);
+  for (const p of profiles) {
+    if (p.scopedBankId) continue;
+    if (excludeId && p.id === excludeId) continue;
+    if (serializeScoringRuleSignature(p) === sig) {
+      return p;
+    }
+  }
+  return null;
+}
+
+export function partitionPresetsByScope<T extends { scopedBankId?: string }>(
+  items: T[],
+  activeBankId: string | null
+): { global: T[]; scoped: T[] } {
+  const global: T[] = [];
+  const scoped: T[] = [];
+  for (const item of items) {
+    if (!item.scopedBankId) {
+      global.push(item);
+    } else if (activeBankId && item.scopedBankId === activeBankId) {
+      scoped.push(item);
+    }
+  }
+  return { global, scoped };
 }
 
 export function shuffleOrderingItems(
