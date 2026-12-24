@@ -201,24 +201,6 @@ jobs:
           SMOKE_WAIT_MS: "180000"
         run: npm run smoke-test
 
-      - name: Send smoke-test failure email
-        if: steps.smoke.outcome == 'failure'
-        continue-on-error: true
-        uses: dawidd6/action-send-mail@v3
-        with:
-          server_address: smtp.gmail.com
-          server_port: 465
-          secure: true
-          username: ${{ secrets.SMTP_USERNAME }}
-          password: ${{ secrets.SMTP_APP_PASSWORD }}
-          subject: "Quiz Platform deployment failed smoke test (${{ github.sha }})"
-          to: omkarp2541@gmail.com
-          from: ${{ secrets.SMTP_USERNAME }}
-          body: |
-            Deployment smoke test failed for ${{ github.repository }} at commit ${{ github.sha }}.
-            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            Render and GitHub Pages rollback actions are being executed.
-
       - name: Roll back failed Render deploy
         if: steps.smoke.outcome == 'failure'
         env:
