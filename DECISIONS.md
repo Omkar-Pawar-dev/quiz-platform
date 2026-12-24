@@ -68,6 +68,13 @@ This log records architectural and implementation fill-in decisions made while b
 - Implemented 3 Fastest Finger First modes: `TOP_3`, `TOP_N_DECAY` (`round(max * (N - r + 1) / N)` so all top N receive > 0), and `AUTO` (linear decay across correct players only, slowest correct gets `0`).
 - Implemented `LINEAR`, `INCREASING_LIMIT`, and `INCREASING_STEP` multiplier progression modes, with per-question multiplier overrides automatically taking precedence.
 
+## 2026-12-24: Mode Presets, Auto-Advance & Draft Guard (Step 2 of 3)
+- Seeded both `Classic 30s` (`default-mode`) and `Classic 60s` (`classic-60s`) as saved presets on fresh DB startup, and added quick-preset chips inside `ModeEditor` that update only `timeLimitSec` without wiping other timing/auto-advance preferences.
+- Kept `autoAdvance` and `autoAdvanceDelaySec` as optional fields on `ClassicModeOptions` (default `false`, `7s`, range `3–30s`) so existing saved mode presets remain backwards-compatible.
+- Implemented auto-advance as a wall-clock countdown in `HostStage.tsx` (fed by read-only `autoAdvance`/`autoAdvanceDelaySec` on `HostEngineStateView`) on both `QUESTION_REVEAL → LEADERBOARD` and `LEADERBOARD → Next Question / Final Podium`. Countdown pauses only when the host explicitly clicks **Pause** (not on tab switch).
+- Aligned `ModeEditor.tsx` with `QuestionEditor` and `ScoringEditor` by separating `syncedPropId` from `draftSourceId` (`null` for unsaved drafts), adding a live `(unsaved)` dropdown entry, and guarding `+ New Mode Preset` / preset switching against accidental data loss.
+
+
 ## 2026-12-24: Studio Navigation Restructuring & History Tab (Step 1 of 3)
 - Grouped **Questions**, **Scoring**, and **Mode & Time** under a single **Question Editor** primary tab so users clearly see that scoring and timing rules pair with the active questionnaire.
 - Added a dedicated **History** primary tab (`HistoryView.tsx`) with bulk **Download All (JSON)** and **Download All (CSV)** exports and removed the duplicate report table from the **Live Stage** launch screen.

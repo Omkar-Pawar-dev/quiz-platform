@@ -204,6 +204,8 @@ export interface ScoringProfile {
 
 export interface ClassicModeOptions {
   allowEarlyEnd: boolean;
+  autoAdvance?: boolean;
+  autoAdvanceDelaySec?: number;
 }
 
 export interface ModeSettings<S = ClassicModeOptions> {

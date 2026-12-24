@@ -15,10 +15,12 @@ import {
   type ScoringProfile,
   type SessionReport,
   type SubmissionRecord,
+  AUTO_ADVANCE_DEFAULT_SEC,
   buildLeaderboardSync,
   buildPlayerScopedReport,
   buildQuestionReveal,
   buildSessionReport,
+  classicMode,
   computeQuestionEndsAtMs,
   generateSecureToken,
   getQuizMode,
@@ -77,6 +79,8 @@ export interface HostEngineStateView {
   connectedCount: number;
   lastReport: SessionReport | null;
   shareFullReport: boolean;
+  autoAdvance: boolean;
+  autoAdvanceDelaySec: number;
 }
 
 function cloneFrozen<T>(val: T): T {
@@ -225,6 +229,10 @@ export class HostGameEngine {
     const currentQ = this.bank.questions[this.questionIndex] ?? null;
     const playerList = Object.values(this.players);
     const submissions = currentQ ? this.answersByQuestionId[currentQ.id] ?? {} : {};
+    const validatedModeOptions =
+      this.modeSettings.modeId === classicMode.id
+        ? classicMode.validateSettings(this.modeSettings.options ?? {})
+        : null;
     return {
       sessionId: this.sessionId,
       roomCode: this.roomCode,
@@ -242,6 +250,8 @@ export class HostGameEngine {
       connectedCount: playerList.filter((p) => p.connected).length,
       lastReport: this.lastReport,
       shareFullReport: this.shareFullReport,
+      autoAdvance: validatedModeOptions?.autoAdvance ?? false,
+      autoAdvanceDelaySec: validatedModeOptions?.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC,
     };
   }
 

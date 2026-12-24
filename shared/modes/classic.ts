@@ -1,4 +1,4 @@
-import { hasDangerousKeys, isPlainObject } from "../protocol.js";
+import { hasDangerousKeys, isFiniteNumber, isPlainObject } from "../protocol.js";
 import { gradeRoundAnswers } from "../scoring.js";
 import type {
   ClassicModeOptions,
@@ -10,23 +10,55 @@ import type {
 } from "../types.js";
 import type { QuizMode } from "./types.js";
 
+export const AUTO_ADVANCE_MIN_SEC = 3;
+export const AUTO_ADVANCE_MAX_SEC = 30;
+export const AUTO_ADVANCE_DEFAULT_SEC = 7;
+
+export interface ClassicModePreset {
+  id: string;
+  label: string;
+  timeLimitSec: number;
+}
+
+export const CLASSIC_MODE_PRESETS: readonly ClassicModePreset[] = [
+  { id: "default-mode", label: "Classic 30s", timeLimitSec: 30 },
+  { id: "classic-60s", label: "Classic 60s", timeLimitSec: 60 },
+];
+
 export const classicMode: QuizMode<ClassicModeOptions> = {
   id: "classic",
   label: "Classic",
   defaultSettings: {
     allowEarlyEnd: true,
+    autoAdvance: false,
+    autoAdvanceDelaySec: AUTO_ADVANCE_DEFAULT_SEC,
   },
   validateSettings(input: unknown): ClassicModeOptions | null {
     if (!isPlainObject(input) || hasDangerousKeys(input)) {
       return null;
     }
-    if (input.allowEarlyEnd === undefined) {
-      return { allowEarlyEnd: true };
-    }
-    if (typeof input.allowEarlyEnd !== "boolean") {
+    const allowEarlyEnd =
+      input.allowEarlyEnd === undefined ? true : input.allowEarlyEnd;
+    if (typeof allowEarlyEnd !== "boolean") {
       return null;
     }
-    return { allowEarlyEnd: input.allowEarlyEnd };
+    const autoAdvance =
+      input.autoAdvance === undefined ? false : input.autoAdvance;
+    if (typeof autoAdvance !== "boolean") {
+      return null;
+    }
+    const autoAdvanceDelaySec =
+      input.autoAdvanceDelaySec === undefined
+        ? AUTO_ADVANCE_DEFAULT_SEC
+        : input.autoAdvanceDelaySec;
+    if (
+      !isFiniteNumber(autoAdvanceDelaySec) ||
+      autoAdvanceDelaySec < AUTO_ADVANCE_MIN_SEC ||
+      autoAdvanceDelaySec > AUTO_ADVANCE_MAX_SEC
+    ) {
+      return null;
+    }
+    return { allowEarlyEnd, autoAdvance, autoAdvanceDelaySec };
   },
   canAnswer(player: PlayerRecord, state: RoundState): boolean {
     if (!player.connected) {

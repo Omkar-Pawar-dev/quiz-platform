@@ -6,6 +6,7 @@ import {
   SCHEMA_VERSION,
   createDefaultModeSettings,
   createDefaultScoringProfile,
+  type ModeSettings,
   type QuestionBank,
 } from "@quiz-platform/shared";
 import { QuizDb } from "../../storage/quizDb.js";
@@ -364,5 +365,63 @@ describe("Host Editors (Step 5.1)", () => {
     expect((screen.getByLabelText("Profile Name") as HTMLInputElement).value).toBe(
       defaultProfile.name
     );
+  });
+
+  it("supports Classic quick presets, auto-advance settings, and ModeEditor draft guard", async () => {
+    const db = new QuizDb(`test-mode-step2-${Date.now()}`);
+    const initial = createDefaultModeSettings("default-mode");
+    await db.saveModeSettings(initial);
+
+    function ModeHarness() {
+      const [settingsList, setSettingsList] = useState<ModeSettings<unknown>[]>([initial]);
+      const [selectedId, setSelectedId] = useState<string | null>(initial.id);
+      return (
+        <ModeEditor
+          db={db}
+          settingsList={settingsList}
+          selectedModeSettingsId={selectedId}
+          activeBank={null}
+          onSelectModeSettings={setSelectedId}
+          onModeSettingsChanged={(next, selectId) => {
+            setSettingsList(next);
+            if (selectId !== undefined) setSelectedId(selectId);
+          }}
+        />
+      );
+    }
+
+    render(<ModeHarness />);
+
+    // Customize introMs and auto-advance, then apply Classic 60s quick chip
+    fireEvent.change(screen.getByLabelText("Question Intro (ms)"), { target: { value: "5000" } });
+    fireEvent.click(screen.getByLabelText("Auto-advance after reveal and leaderboard"));
+    const delayInput = screen.getByLabelText(/Auto-advance delay/) as HTMLInputElement;
+    expect(delayInput.value).toBe("7");
+    fireEvent.change(delayInput, { target: { value: "10" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Classic 60s" }));
+    expect((screen.getByLabelText("Default Time Limit (5–300 sec)") as HTMLInputElement).value).toBe("60");
+    expect((screen.getByLabelText("Question Intro (ms)") as HTMLInputElement).value).toBe("5000");
+
+    // + New Mode Preset while saved preset is dirty -> Update / Revert / Cancel prompt
+    fireEvent.click(screen.getByRole("button", { name: "+ New Mode Preset" }));
+    expect(screen.getByRole("dialog", { name: "Unsaved mode preset changes" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Update Existing" }));
+    await waitFor(async () => {
+      const saved = await db.getModeSettings("default-mode");
+      expect(saved?.timeLimitSec).toBe(60);
+      expect(saved?.introMs).toBe(5000);
+      expect((saved?.options as { autoAdvance?: boolean }).autoAdvance).toBe(true);
+      expect((saved?.options as { autoAdvanceDelaySec?: number }).autoAdvanceDelaySec).toBe(10);
+    });
+
+    // After Update Existing, editor is now on a fresh (unsaved) draft in the dropdown
+    const select = screen.getByLabelText("Saved Presets") as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe("New Mode Preset (unsaved)");
+
+    // Clicking + New Mode Preset again on an empty default draft is a no-op
+    fireEvent.click(screen.getByRole("button", { name: "+ New Mode Preset" }));
+    expect(select.selectedOptions[0]?.textContent).toBe("New Mode Preset (unsaved)");
   });
 });

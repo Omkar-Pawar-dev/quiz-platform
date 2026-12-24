@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { createDefaultScoringProfile } from "../scoring.js";
 import type { PlayerRecord, Question, RoundState } from "../types.js";
 import { classicMode } from "./classic.js";
-import { createDefaultModeSettings, getQuizMode, validateModeSettings } from "./registry.js";
+import {
+  createDefaultModeSettings,
+  createPresetModeSettings,
+  getQuizMode,
+  validateModeSettings,
+} from "./registry.js";
 
 const sampleQuestion: Question = {
   id: "q1",
@@ -34,8 +39,49 @@ describe("classic mode and registry", () => {
 
     const defaults = createDefaultModeSettings();
     expect(validateModeSettings(defaults).valid).toBe(true);
+    expect(defaults.options.autoAdvance).toBe(false);
+    expect(defaults.options.autoAdvanceDelaySec).toBe(7);
     expect(validateModeSettings({ ...defaults, timeLimitSec: 2 }).valid).toBe(false);
     expect(validateModeSettings({ ...defaults, modeId: "buzzer" }).valid).toBe(false);
+
+    // Auto-advance options validation
+    expect(
+      validateModeSettings({
+        ...defaults,
+        options: { allowEarlyEnd: true, autoAdvance: true, autoAdvanceDelaySec: 3 },
+      }).valid
+    ).toBe(true);
+    expect(
+      validateModeSettings({
+        ...defaults,
+        options: { allowEarlyEnd: true, autoAdvance: true, autoAdvanceDelaySec: 30 },
+      }).valid
+    ).toBe(true);
+    expect(
+      validateModeSettings({
+        ...defaults,
+        options: { allowEarlyEnd: true, autoAdvance: true, autoAdvanceDelaySec: 2 },
+      }).valid
+    ).toBe(false);
+    expect(
+      validateModeSettings({
+        ...defaults,
+        options: { allowEarlyEnd: true, autoAdvance: true, autoAdvanceDelaySec: 31 },
+      }).valid
+    ).toBe(false);
+    expect(
+      validateModeSettings({
+        ...defaults,
+        options: { allowEarlyEnd: true, autoAdvance: "yes" },
+      }).valid
+    ).toBe(false);
+
+    // Seeded Classic presets
+    const presets = createPresetModeSettings(1000);
+    expect(presets.map((p) => ({ id: p.id, name: p.name, timeLimitSec: p.timeLimitSec }))).toEqual([
+      { id: "default-mode", name: "Classic 30s", timeLimitSec: 30 },
+      { id: "classic-60s", name: "Classic 60s", timeLimitSec: 60 },
+    ]);
   });
 
   it("checks canAnswer and shouldEndRound rules", () => {

@@ -235,6 +235,22 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - Updated `client/src/App.test.tsx` to cover the new tab hierarchy and History view.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 56 tests); `npm run build` passed.
 
+### Mode Presets, Auto-Advance & Draft Guard (`feat/mode-presets-and-autoadvance`, Step 2 of 3)
+- **Shared Mode Options & Presets (`shared/types.ts`, `shared/modes/classic.ts`, `shared/modes/registry.ts`):**
+  - Extended `ClassicModeOptions` with optional `autoAdvance?: boolean` (default `false`) and `autoAdvanceDelaySec?: number` (default `7`, range `3–30`).
+  - Exported `AUTO_ADVANCE_MIN_SEC`, `AUTO_ADVANCE_MAX_SEC`, `AUTO_ADVANCE_DEFAULT_SEC`, `CLASSIC_MODE_PRESETS`, and `createPresetModeSettings()` (`Classic 30s` and `Classic 60s`).
+- **Seeded Presets (`client/src/App.tsx`):**
+  - On fresh DB startup (`loadedModes.length === 0`), seeds both `Classic 30s` and `Classic 60s` into IndexedDB.
+- **ModeEditor Upgrade (`client/src/ui/host/ModeEditor.tsx`):**
+  - Added **Quick Presets** chips (`Classic 30s`, `Classic 60s`) that update `timeLimitSec` while preserving `introMs`, `lateGraceMs`, `allowEarlyEnd`, and auto-advance settings.
+  - Added **Auto-advance after reveal and leaderboard** checkbox and delay input (`3–30 sec`, default `7`).
+  - Fixed the render-time sync bug (`syncedPropId` vs `draftSourceId === null`), moved **Saved Presets** dropdown next to **+ New Mode Preset**, added live `(unsaved)` option, and applied the dirty-preset / invalid-unsaved modal guard.
+- **Live Stage Auto-Advance (`client/src/engine/hostGameEngine.ts`, `client/src/ui/host/HostStage.tsx`):**
+  - Exposed `autoAdvance` and `autoAdvanceDelaySec` on `HostEngineStateView`.
+  - Added wall-clock countdown on both `QUESTION_REVEAL → LEADERBOARD` and `LEADERBOARD → Next Question / Final Podium`, with **Pause / Resume** and immediate-advance buttons (pauses only when the host clicks **Pause**).
+- **Tests:** Expanded `shared/modes/classic.test.ts` and added `ModeEditor` test in `client/src/ui/host/editors.test.tsx`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 57 tests); `npm run build` passed.
+
 ## Future Evolution Agenda (Not Yet Implemented)
 - Move the quiz mode selector onto the **Live Stage** launch screen.
 - **Race to Finish** mode: self-paced next question immediately after answering, live rankings only on host, single total-quiz timer instead of per-question timers.
