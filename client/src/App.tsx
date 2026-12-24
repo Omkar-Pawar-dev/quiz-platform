@@ -157,6 +157,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
         {view === "landing" && (
           <div>
             <section className="landing-hero">
+              <div className="hero-eyebrow">No sign-up • Peer-to-peer WebRTC</div>
               <h1>Run Live Quizzes Anywhere</h1>
               <p>
                 No accounts needed. Host a quiz straight from your browser or join with a
@@ -165,11 +166,14 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
             </section>
 
             <div className="landing-grid">
-              <div className="card">
-                <h2 style={{ marginTop: 0 }}>Join a Room</h2>
-                <p style={{ color: "var(--text-muted)" }}>
-                  Enter the 6-character code from your host&apos;s screen.
-                </p>
+              <div className="card landing-card">
+                <div>
+                  <div className="card-eyebrow">For Players</div>
+                  <h2 style={{ marginTop: 0, marginBottom: 6 }}>Join a Room</h2>
+                  <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
+                    Enter the 6-character code from your host&apos;s screen.
+                  </p>
+                </div>
                 <form onSubmit={handleLandingJoin}>
                   <div className="field">
                     <label htmlFor="landing-room-code">Room Code</label>
@@ -183,21 +187,44 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                       style={{ textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.14em" }}
                     />
                   </div>
-                  <button type="submit" className="btn btn-primary">
+                  <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>
                     Join Room
                   </button>
                 </form>
               </div>
 
-              <div className="card">
-                <h2 style={{ marginTop: 0 }}>Host a Quiz</h2>
-                <p style={{ color: "var(--text-muted)" }}>
-                  Build or import question sheets, customize points and timers, and host up to 250
-                  players directly in your browser.
-                </p>
-                <button type="button" className="btn btn-success" onClick={goHost}>
+              <div className="card landing-card">
+                <div>
+                  <div className="card-eyebrow">For Hosts</div>
+                  <h2 style={{ marginTop: 0, marginBottom: 6 }}>Host a Quiz</h2>
+                  <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
+                    Build or import question sheets, customize points and timers, and host up to 250
+                    players directly in your browser.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-success"
+                  style={{ width: "100%" }}
+                  onClick={goHost}
+                >
                   Open Host Studio
                 </button>
+              </div>
+            </div>
+
+            <div className="feature-strip" aria-label="How it works">
+              <div className="feature-chip">
+                <strong>1. Build or Import</strong>
+                <span>Create 6 question types or import a CSV sheet in seconds.</span>
+              </div>
+              <div className="feature-chip">
+                <strong>2. Share One Code</strong>
+                <span>Players scan a QR code or enter a 6-character room code.</span>
+              </div>
+              <div className="feature-chip">
+                <strong>3. Private by Default</strong>
+                <span>Questions, answers, and reports stay in your browser.</span>
               </div>
             </div>
           </div>
@@ -256,16 +283,15 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
             {hostTab === "editor" && (
               <div>
                 <div
-                  className="tabs no-print"
+                  className="subtabs no-print"
                   role="tablist"
                   aria-label="Question Editor Sections"
-                  style={{ marginBottom: 14 }}
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={editorSubTab === "questions"}
-                    className={`tab-btn ${editorSubTab === "questions" ? "active" : ""}`}
+                    className={`subtab-btn ${editorSubTab === "questions" ? "active" : ""}`}
                     onClick={() => setEditorSubTab("questions")}
                   >
                     Questions ({banks.length})
@@ -274,7 +300,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                     type="button"
                     role="tab"
                     aria-selected={editorSubTab === "scoring"}
-                    className={`tab-btn ${editorSubTab === "scoring" ? "active" : ""}`}
+                    className={`subtab-btn ${editorSubTab === "scoring" ? "active" : ""}`}
                     onClick={() => setEditorSubTab("scoring")}
                   >
                     Scoring
@@ -283,7 +309,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                     type="button"
                     role="tab"
                     aria-selected={editorSubTab === "mode"}
-                    className={`tab-btn ${editorSubTab === "mode" ? "active" : ""}`}
+                    className={`subtab-btn ${editorSubTab === "mode" ? "active" : ""}`}
                     onClick={() => setEditorSubTab("mode")}
                   >
                     Mode &amp; Time
@@ -353,7 +379,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
         <button type="button" onClick={() => setPrivacyOpen(true)}>
           Privacy Notice
         </button>{" "}
-        <span style={{ position: "relative", display: "inline-block", marginLeft: 8 }}>
+        <span className="network-menu-wrap">
           <button
             type="button"
             aria-expanded={networkMenuOpen}
@@ -362,23 +388,8 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
             Network ▾
           </button>
           {networkMenuOpen && (
-            <div
-              role="menu"
-              style={{
-                position: "absolute",
-                right: 0,
-                bottom: "calc(100% + 8px)",
-                minWidth: 240,
-                padding: 12,
-                borderRadius: 10,
-                background: "var(--surface, #fff)",
-                border: "1px solid var(--border, #d0d7de)",
-                boxShadow: "0 8px 24px rgba(0, 0, 0, 0.14)",
-                textAlign: "left",
-                zIndex: 50,
-              }}
-            >
-              <label className="row" style={{ marginBottom: 4, fontSize: "0.85rem", cursor: "pointer" }}>
+            <div role="menu" className="network-popover">
+              <label className="row" style={{ marginBottom: 6, fontSize: "0.85rem", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={forceRelay}
@@ -386,7 +397,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 />
                 Force TURN relay
               </label>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
                 Auto-switches between direct WebRTC and TURN by default. Enable only on strict
                 firewalls (resets on reload).
               </div>
