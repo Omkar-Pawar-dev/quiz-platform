@@ -3,8 +3,8 @@ import {
   type ModeSettings,
   type QuestionBank,
   type ScoringProfile,
-  createDefaultModeSettings,
   createDefaultScoringProfile,
+  createPresetModeSettings,
   normalizeRoomCode,
 } from "@quiz-platform/shared";
 import { QuizDb } from "./storage/quizDb.js";
@@ -87,9 +87,11 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
 
       let nextModes = loadedModes;
       if (nextModes.length === 0) {
-        const def = createDefaultModeSettings();
-        await db.saveModeSettings(def);
-        nextModes = [def];
+        const presets = createPresetModeSettings();
+        for (const preset of presets) {
+          await db.saveModeSettings(preset);
+        }
+        nextModes = presets;
       }
 
       if (cancelled) return;

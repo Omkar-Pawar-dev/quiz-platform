@@ -6,7 +6,7 @@ import {
   isPlainObject,
 } from "../protocol.js";
 import { SCHEMA_VERSION, type ClassicModeOptions, type ModeSettings } from "../types.js";
-import { classicMode } from "./classic.js";
+import { CLASSIC_MODE_PRESETS, classicMode } from "./classic.js";
 import type { QuizMode } from "./types.js";
 
 const MODE_REGISTRY: Record<string, QuizMode<unknown>> = {
@@ -41,6 +41,17 @@ export function createDefaultModeSettings(
     createdAtMs: nowMs,
     updatedAtMs: nowMs,
   };
+}
+
+export function createPresetModeSettings(
+  nowMs = Date.now()
+): ModeSettings<ClassicModeOptions>[] {
+  return CLASSIC_MODE_PRESETS.map((preset) => ({
+    ...createDefaultModeSettings(preset.id, nowMs),
+    name: preset.label,
+    timeLimitSec: preset.timeLimitSec,
+    options: { ...classicMode.defaultSettings },
+  }));
 }
 
 export function validateModeSettings(
