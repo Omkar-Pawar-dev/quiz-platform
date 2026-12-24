@@ -508,4 +508,33 @@ describe("Host Editors (Step 5.1)", () => {
       expect(globalCopy?.timeLimitSec).toBe(45);
     });
   });
+
+  it("renders floating section sidebar in QuestionEditor and updates on + Add Question", async () => {
+    const db = new QuizDb(`test-sidebar-${Date.now()}`);
+    const emptyBank = createDefaultModeSettings;
+    void emptyBank;
+
+    render(
+      <QuestionEditor
+        db={db}
+        banks={[]}
+        selectedBankId={null}
+        onSelectBank={() => {}}
+        onBanksChanged={() => {}}
+      />
+    );
+
+    const sidebar = screen.getByRole("complementary", { name: "Questions" });
+    expect(sidebar.textContent).toContain("Sheet Manager");
+    expect(sidebar.textContent).toContain("Q1: Untitled");
+    expect(sidebar.textContent).toContain("Save & Actions");
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add Question" }));
+    expect(sidebar.textContent).toContain("Q2: Untitled");
+
+    // Mobile drag bar toggles the section drawer
+    const dragBar = screen.getByRole("button", { name: "Toggle section navigator" });
+    fireEvent.click(dragBar);
+    expect(screen.getByRole("dialog", { name: "Questions sections" })).toBeTruthy();
+  });
 });

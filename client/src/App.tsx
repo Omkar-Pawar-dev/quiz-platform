@@ -277,7 +277,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 className={`tab-btn ${hostTab === "editor" ? "active" : ""}`}
                 onClick={() => setHostTab("editor")}
               >
-                Question Editor ({banks.length})
+                Question Editor
               </button>
               <button
                 type="button"
