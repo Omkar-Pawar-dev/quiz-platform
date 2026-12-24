@@ -604,49 +604,61 @@ export function ScoringEditor({
       )}
 
       <div id="se-profile-manager" className="card-subtle" style={{ marginBottom: 14 }}>
-        <div className="row-between" style={{ marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
-          <strong>Profile &amp; Quick Presets</strong>
-          <div className="row" style={{ alignItems: "center", gap: 8 }}>
-            <select
-              id="scoring-select"
-              aria-label="Saved Profiles"
-              value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
-              onChange={(e) => handleSelectProfileChange(e.target.value)}
-            >
-              {isUnsavedDraft && (
-                <option value={draft.id}>
-                  {draft.name.trim() || "New Profile"} (unsaved)
-                </option>
-              )}
-              {globalProfiles.length > 0 && (
-                <optgroup label="Global Presets">
-                  {globalProfiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {scopedProfiles.length > 0 && (
-                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
-                  {scopedProfiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void handleNewProfile()}
-            >
-              + New Profile
-            </button>
+        <strong style={{ display: "block", marginBottom: 8 }}>Profile &amp; Quick Presets</strong>
+        <div className="two-col-fields" style={{ marginBottom: 12 }}>
+          <div className="field">
+            <label htmlFor="scoring-select">Saved Profiles</label>
+            <div className="preset-selector-row">
+              <select
+                id="scoring-select"
+                aria-label="Saved Profiles"
+                value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+                onChange={(e) => handleSelectProfileChange(e.target.value)}
+              >
+                {isUnsavedDraft && (
+                  <option value={draft.id}>
+                    {draft.name.trim() || "New Profile"} (unsaved)
+                  </option>
+                )}
+                {globalProfiles.length > 0 && (
+                  <optgroup label="Global Presets">
+                    {globalProfiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopedProfiles.length > 0 && (
+                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                    {scopedProfiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void handleNewProfile()}
+              >
+                + New Profile
+              </button>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="scoring-name">Profile Name</label>
+            <input
+              id="scoring-name"
+              type="text"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
           </div>
         </div>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        <div className="three-col-fields">
           {SCORING_PRESETS.map((preset) => (
             <button
               key={preset.id}
@@ -658,15 +670,6 @@ export function ScoringEditor({
               {preset.name}
             </button>
           ))}
-        </div>
-        <div className="field" style={{ maxWidth: 360, marginBottom: 0 }}>
-          <label htmlFor="scoring-name">Profile Name</label>
-          <input
-            id="scoring-name"
-            type="text"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
         </div>
       </div>
 
@@ -964,13 +967,18 @@ export function ScoringEditor({
               Saved for this question sheet only — never stored in global presets.
             </span>
           </div>
-          <div className="table-scroll" style={{ marginTop: 8 }}>
-            <table className="data-table">
+          <div style={{ marginTop: 8 }}>
+            <table className="overrides-table">
+              <colgroup>
+                <col style={{ width: "50%" }} />
+                <col style={{ width: "25%" }} />
+                <col style={{ width: "25%" }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Question</th>
-                  <th>Base Points Override</th>
-                  <th>Multiplier Override</th>
+                  <th>Base Pts</th>
+                  <th>Mult</th>
                 </tr>
               </thead>
               <tbody>
@@ -990,6 +998,7 @@ export function ScoringEditor({
                       <td>
                         <input
                           type="number"
+                          aria-label={`Q${idx + 1} base points override`}
                           placeholder={String(computed.basePoints)}
                           value={ov.basePoints ?? ""}
                           onChange={(e) =>
@@ -1002,6 +1011,7 @@ export function ScoringEditor({
                       <td>
                         <input
                           type="number"
+                          aria-label={`Q${idx + 1} multiplier override`}
                           step="0.25"
                           placeholder={String(computed.multiplier)}
                           value={ov.multiplier ?? ""}
