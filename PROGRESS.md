@@ -43,7 +43,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | passed & pushed to `origin/dev` | `24fb5d0` |
 | Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | passed & pushed to `origin/dev` | `6b6d97e` |
 | Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & pushed to `origin/dev` | `fa46a3d` |
-| Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | `cf9df88` |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
