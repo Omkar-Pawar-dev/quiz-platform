@@ -36,13 +36,20 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | README Sync | Synced visitor `README.md` edits from `origin/master` into `dev` | pushed to `origin/dev` | `4e52e19` |
 | Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & pushed to `origin/dev` | `aaf6334` |
 | Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & pushed to `origin/dev` | `568ddba` |
-| Track A1 | Frontend makeover: Design system (`theme.css`) & Landing page refresh | pending | — |
-| Track A2 | Frontend makeover: Host Studio, Editors & History polish + UI explainability | pending | — |
-| Track A3 | Frontend makeover: Live Stage, Player Stage & ReportView game-show polish | pending | — |
+| Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | pending | — |
+| Track A2 | Frontend makeover: Landing page, header & footer refresh (`client/src/App.tsx`) | pending | — |
+| Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | pending | — |
+| Track A4 | Frontend makeover: Scoring, Mode & History polish + explainability (`ScoringEditor`, `ModeEditor`, `HistoryView`) | pending | — |
+| Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | pending | — |
+| Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | pending | — |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
-| Track B2 | **Race to Finish** mode (self-paced, live host rankings only, total-quiz timer) | pending | — |
-| Track B3 | **Team Mode** (student-created/joined teams, max team size, allow solo toggle) | pending | — |
-| Track C1 | Real-browser Edge WebRTC capacity test (`50 → 500`, `MAX_PLAYERS = 500`, URL-only image guard at `200+`) | pending | — |
+| Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
+| Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
+| Track B4 | **Team Mode**: shared team state, protocol & host lobby config (max size, allow solo) | pending | — |
+| Track B5 | **Team Mode**: student team creation/joining UI, team scoring & leaderboard/podium | pending | — |
+| Track C1 | URL-only image guard when expecting `200+` players | pending | — |
+| Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
+| Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
@@ -283,22 +290,35 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 ## Planned Future Tracks (Not Yet Implemented)
 
 ### Track A — Frontend Makeover & UI Explainability
-- **Step A1: Design System & Landing Page Refresh (`feat/ui-design-system`)**
-  - Modernize `client/src/ui/theme.css` (refined color palette, typography scale, layered surfaces/glassmorphism, cleaner button/input states, micro-transitions, mobile spacing).
-  - Upgrade the Landing page in `client/src/App.tsx` (stronger hero, clearer Join vs. Host cards, quick no-account overview).
-- **Step A2: Host Studio, Editors & History Polish (`feat/ui-editors-polish`)**
-  - Improve tab/sub-tab navigation, card headers, form density, and plain-English inline explainability/hints across `QuestionEditor.tsx`, `ScoringEditor.tsx`, `ModeEditor.tsx`, and `HistoryView.tsx`.
-- **Step A3: Live Stage & Player Game-Show Experience (`feat/ui-stage-polish`)**
-  - Upgrade `HostStage.tsx` and `PlayerStage.tsx`: sharper lobby & QR card, animated timer bar, bolder Kahoot-style answer tiles, cleaner Reveal / Standings / Podium visuals, and polished `ReportView.tsx`.
+- **Step A1: Design System & CSS Tokens (`feat/ui-design-system`)**
+  - Modernize `client/src/ui/theme.css` (color palette, typography scale, layered surfaces/glassmorphism, refined buttons, inputs, pills, and spacing tokens).
+- **Step A2: Landing Page, Header & Footer Refresh (`feat/ui-landing`)**
+  - Upgrade the Landing hero, Join vs. Host cards, header navigation, and Network/Privacy footer popovers in `client/src/App.tsx`.
+- **Step A3: Question Editor & CSV Modal Polish (`feat/ui-question-editor`)**
+  - Improve layout hierarchy, question cards/list spacing, image upload clarity, and CSV import modal UX in `QuestionEditor.tsx`.
+- **Step A4: Scoring, Mode & History Polish + Explainability (`feat/ui-editors-history`)**
+  - Refine visual density and add plain-English inline hints/tooltips across `ScoringEditor.tsx`, `ModeEditor.tsx`, and `HistoryView.tsx`.
+- **Step A5: Host Live Stage & ReportView Polish (`feat/ui-host-stage`)**
+  - Upgrade `HostStage.tsx` and `ReportView.tsx`: cleaner launch card, sharper QR lobby, animated timer bar, bolder Reveal / Standings / Podium views.
+- **Step A6: Player Stage Mobile & Answer-Tile Polish (`feat/ui-player-stage`)**
+  - Upgrade `PlayerStage.tsx`: cleaner join screen, tactile Kahoot-style answer tiles, mobile-friendly spacing, and clearer feedback/reconnecting states.
 
 ### Track B — New Quiz Modes
 - **Step B1: Live Stage Mode Selector (`feat/live-mode-selector`)**
   - Move the quiz mode selector onto the **Live Stage** launch screen so hosts choose the game mode right before opening a room.
-- **Step B2: Race to Finish Mode (`feat/mode-race-to-finish`)**
-  - Self-paced mode where each player advances immediately to the next question upon answering, the host screen shows **live rankings only**, and a **single total-quiz timer** governs the whole session.
-- **Step B3: Team Mode (`feat/mode-team`)**
-  - Students create or join teams after joining the host; host configures **max team size** and whether **solo players are allowed**.
+- **Step B2: Race to Finish — Engine & Total-Quiz Timer (`feat/race-engine`)**
+  - Add `race` mode rules in `shared/modes/`, single total-quiz timer, and self-paced per-player question progression in `HostGameEngine` and `PlayerStateStore`.
+- **Step B3: Race to Finish — Host Rankings & Player UI (`feat/race-ui`)**
+  - Render the live rankings-only host dashboard during Race to Finish and self-paced next-question flow on `PlayerStage.tsx`.
+- **Step B4: Team Mode — Protocol & Lobby Config (`feat/team-protocol`)**
+  - Add team data structures and DataChannel messages in `shared/`, plus host lobby controls for **max team size** and **allow solo players**.
+- **Step B5: Team Mode — Student Team UI & Scoring (`feat/team-ui`)**
+  - Let students create or join teams after joining the host, and display team-aggregated scores on the leaderboard and final podium.
 
 ### Track C — WebRTC Capacity & Scale (50 → 500 Players)
-- **Step C1: Real-Browser Edge WebRTC Capacity Test & `MAX_PLAYERS = 500` (`feat/webrtc-scale-500`)**
-  - Run real-browser WebRTC connection tests in Edge (`50 → 500`), tune batching/backpressure if needed, raise `MAX_PLAYERS` from `250` to `500`, and add a **URL-only image guard** when expecting `200+` players.
+- **Step C1: URL-Only Image Guard for Large Rooms (`feat/large-room-image-guard`)**
+  - Warn/enforce URL-only images (disallowing in-band binary image uploads) when the host expects `200+` players.
+- **Step C2: Real-Browser Edge WebRTC Capacity Test (`feat/edge-capacity-test`)**
+  - Run real-browser Edge WebRTC capacity tests (`50 → 250 → 500`) and tune peer setup queue, batching, and DataChannel backpressure as needed.
+- **Step C3: Raise `MAX_PLAYERS` to 500 (`feat/max-players-500`)**
+  - Increase `MAX_PLAYERS` from `250` to `500` in `shared` and `signaling-server`, and verify with the load test suite.
