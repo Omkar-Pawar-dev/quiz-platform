@@ -38,7 +38,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & pushed to `origin/dev` | `568ddba` |
 | Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | passed & merged locally (not yet pushed to `origin/dev`) | `c7d3bd6` |
 | Track A2 | Frontend makeover: Landing page, header & footer refresh (`client/src/App.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `91318a7` |
-| Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | pending | — |
+| Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `c65d53d` |
 | Track A4 | Frontend makeover: Scoring, Mode & History polish + explainability (`ScoringEditor`, `ModeEditor`, `HistoryView`) | pending | — |
 | Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | pending | — |
 | Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | pending | — |
