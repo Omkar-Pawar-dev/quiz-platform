@@ -43,6 +43,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | passed & pushed to `origin/dev` | `24fb5d0` |
 | Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | passed & pushed to `origin/dev` | `6b6d97e` |
 | Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & pushed to `origin/dev` | `fa46a3d` |
+| Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
@@ -296,6 +297,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Step A5 (`feat/ui-host-stage`, `24fb5d0`):** Upgraded `HostStage.tsx` and `ReportView.tsx` with `.stage-status-bar`, `.lobby-hero` + `.qr-box`, silver/bronze 2nd/3rd `.podium-card` styling, and fixed `View History →` contrast (`btn-secondary`).
 - **Step A6 (`feat/ui-player-stage`, `6b6d97e`):** Added `.join-card`, `.player-shell`, and dark translucent `.player-hud` in `PlayerStage.tsx`.
 - **Track A Polish (`feat/ui-controls-polish`, `fa46a3d`):** Styled all `<select>` elements globally (with `@supports (appearance: base-select)` + `::picker(select)` for modern Edge/Chrome), styled `<input type="file">::file-selector-button`, and wrapped **End round early** in its own `.card-subtle` box with a `.field-hint` in `ModeEditor.tsx`.
+- **Track A UX Fix (`feat/ui-ux-polish`):** Replaced purple `base-select` styling with clean neutral `<select>` + chevron styling, fixed `.btn-secondary` (`#ede9fe` / `#c4b5fd` border) and `.btn-ghost` contrast against card/header backgrounds, fixed mobile `.app-header` button stacking/alignment via `.header-actions`, added click-outside/Escape dismissal for the footer Network popover and Privacy modal, and added an inline **Create Question Sheet →** CTA when `HostStage` has no saved sheets.
 
 ## Planned Future Tracks (Not Yet Implemented)
 
