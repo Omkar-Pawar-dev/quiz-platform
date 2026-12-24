@@ -66,23 +66,19 @@ function collectFiles(dir, root = dir, out = new Map()) {
   return out;
 }
 
-function stripTestConfigFromPackageJson(content) {
-  const pkg = JSON.parse(content);
-  if (pkg.scripts && typeof pkg.scripts === "object") {
-    delete pkg.scripts.test;
-    delete pkg.scripts["test:load"];
-  }
-  if (pkg.devDependencies && typeof pkg.devDependencies === "object") {
-    for (const dep of EXCLUDED_TEST_DEPS) {
-      delete pkg.devDependencies[dep];
-    }
-  }
-  return JSON.stringify(pkg, null, 2) + "\n";
-}
-
 function transformFileContent(relPosix, content) {
   if (relPosix.endsWith("package.json")) {
-    return stripTestConfigFromPackageJson(content);
+    const pkg = JSON.parse(content);
+    if (pkg.scripts && typeof pkg.scripts === "object") {
+      delete pkg.scripts.test;
+      delete pkg.scripts["test:load"];
+    }
+    if (pkg.devDependencies && typeof pkg.devDependencies === "object") {
+      for (const dep of EXCLUDED_TEST_DEPS) {
+        delete pkg.devDependencies[dep];
+      }
+    }
+    return JSON.stringify(pkg, null, 2) + "\n";
   }
   if (relPosix === "client/tsconfig.json") {
     return content.replace(', "vitest.config.ts"', "");

@@ -3,6 +3,7 @@ import { WebSocket } from "ws";
 const PAGES_URL = (process.env.PAGES_URL || "").replace(/\/+$/, "");
 const SIGNALING_HTTP_URL = (process.env.SIGNALING_HTTP_URL || "").replace(/\/+$/, "");
 const SIGNALING_WS_URL = (process.env.SIGNALING_WS_URL || "").trim();
+const EXPECTED_COMMIT_SHA = (process.env.EXPECTED_COMMIT_SHA || "").trim();
 const EXPECTED_ORIGIN = (
   process.env.EXPECTED_ORIGIN || (PAGES_URL ? new URL(PAGES_URL).origin : "")
 ).replace(/\/+$/, "");
@@ -37,10 +38,20 @@ async function fetchWithRetry(url, init, label) {
 }
 
 async function checkPages() {
+  requireEnv("EXPECTED_COMMIT_SHA", EXPECTED_COMMIT_SHA);
   const res = await fetchWithRetry(`${PAGES_URL}/`, { method: "GET" }, "GitHub Pages");
   const html = await res.text();
   if (!html.includes("Quiz Platform")) {
     throw new Error("GitHub Pages HTML did not contain 'Quiz Platform'.");
+  }
+  const commitMeta = html.match(/<meta\s+name=["']quiz-platform-commit["']\s+content=["']([^"']+)["']/i);
+  if (!commitMeta?.[1]) {
+    throw new Error("GitHub Pages HTML did not contain quiz-platform-commit metadata.");
+  }
+  if (!EXPECTED_COMMIT_SHA.startsWith(commitMeta[1]) && !commitMeta[1].startsWith(EXPECTED_COMMIT_SHA)) {
+    throw new Error(
+      `GitHub Pages deployed commit '${commitMeta[1]}', expected '${EXPECTED_COMMIT_SHA}'.`
+    );
   }
   const match = html.match(/src="([^"]+\.js)"/);
   if (!match?.[1]) {
