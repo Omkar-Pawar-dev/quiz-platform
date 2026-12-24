@@ -65,6 +65,62 @@ function saveIdentity(roomCode: string, identity: SavedIdentity): void {
   }
 }
 
+const LAST_ACTIVE_ROOM_KEY = "quiz-platform-last-active-room";
+const REJOIN_GRACE_MS = 5 * 60 * 1000;
+
+interface LastActiveRoom {
+  roomCode: string;
+  nickname: string;
+  expiresAtMs: number;
+}
+
+function loadLastActiveRoom(): LastActiveRoom | null {
+  try {
+    const raw = localStorage.getItem(LAST_ACTIVE_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastActiveRoom>;
+    if (
+      typeof parsed.roomCode === "string" &&
+      isValidRoomCode(parsed.roomCode) &&
+      typeof parsed.nickname === "string" &&
+      parsed.nickname.length > 0 &&
+      typeof parsed.expiresAtMs === "number" &&
+      parsed.expiresAtMs > Date.now()
+    ) {
+      return {
+        roomCode: parsed.roomCode,
+        nickname: parsed.nickname,
+        expiresAtMs: parsed.expiresAtMs,
+      };
+    }
+    localStorage.removeItem(LAST_ACTIVE_ROOM_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function saveLastActiveRoom(roomCode: string, nickname: string): void {
+  try {
+    const payload: LastActiveRoom = {
+      roomCode,
+      nickname,
+      expiresAtMs: Date.now() + REJOIN_GRACE_MS,
+    };
+    localStorage.setItem(LAST_ACTIVE_ROOM_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearLastActiveRoom(): void {
+  try {
+    localStorage.removeItem(LAST_ACTIVE_ROOM_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function mapSignalingError(code: SignalingErrorCode, fallback: string): string {
   switch (code) {
     case "ROOM_NOT_FOUND":
@@ -98,6 +154,13 @@ export function PlayerStage({
   });
   const [joinedRoomCode, setJoinedRoomCode] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
+  const [recoverableRoom, setRecoverableRoom] = useState<LastActiveRoom | null>(() => {
+    const last = loadLastActiveRoom();
+    const initialNorm = normalizeRoomCode(initialRoomCode);
+    if (!last) return null;
+    if (initialNorm && initialNorm !== last.roomCode) return null;
+    return last;
+  });
   const [connStatus, setConnStatus] = useState<PlayerConnectionStatus>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [hostGraceExpiresAt, setHostGraceExpiresAt] = useState<number | null>(null);
@@ -191,6 +254,8 @@ export function PlayerStage({
             nickname,
           };
     saveIdentity(code, id);
+    saveLastActiveRoom(code, id.nickname);
+    setRecoverableRoom(null);
 
     const signaling = new SignalingClient();
     const store = new PlayerStateStore();
@@ -221,7 +286,12 @@ export function PlayerStage({
     });
     peer.onDataMessage((msg) => store.handleMessage(msg));
     peer.onHostDisconnected((graceUntil) => setHostGraceExpiresAt(graceUntil));
-    peer.onError((errCode, msg) => setErrorMsg(mapSignalingError(errCode, msg)));
+    peer.onError((errCode, msg) => {
+      if (errCode === "ROOM_NOT_FOUND" || errCode === "ROOM_EXPIRED") {
+        clearLastActiveRoom();
+      }
+      setErrorMsg(mapSignalingError(errCode, msg));
+    });
     signaling.onPermanentClose((_closeCode, reason) => {
       if (reason) {
         setErrorMsg(`Disconnected: ${reason}`);
@@ -289,9 +359,48 @@ export function PlayerStage({
 
   if (!joinedRoomCode || !state) {
     return (
-      <div className="card join-card">
-        <div className="card-eyebrow">Player Join</div>
-        <h2 style={{ marginTop: 0 }}>Join a Live Quiz</h2>
+      <div className="join-card">
+        {recoverableRoom && (
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="row-between" style={{ gap: 10 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Rejoin Room {recoverableRoom.roomCode}?</h3>
+                <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-muted)" }}>
+                  Joined as <strong>{recoverableRoom.nickname}</strong> (available until{" "}
+                  {new Date(recoverableRoom.expiresAtMs).toLocaleTimeString()})
+                </p>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    clearLastActiveRoom();
+                    setRecoverableRoom(null);
+                  }}
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={!webRtcSupported}
+                  onClick={() => {
+                    setRoomInput(recoverableRoom.roomCode);
+                    setNicknameInput(recoverableRoom.nickname);
+                    connectToRoom(recoverableRoom.roomCode, recoverableRoom.nickname);
+                  }}
+                >
+                  Rejoin
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="card">
+          <div className="card-eyebrow">Player Join</div>
+          <h2 style={{ marginTop: 0 }}>Join a Live Quiz</h2>
         {!webRtcSupported && (
           <div className="banner-error">
             WebRTC is unavailable in this browser. Update your browser or disable strict WebRTC blockers.
@@ -337,6 +446,7 @@ export function PlayerStage({
             </button>
           </div>
         </form>
+        </div>
       </div>
     );
   }
@@ -369,8 +479,19 @@ export function PlayerStage({
 
       {hostGraceExpiresAt && (
         <div className="banner-warn">
-          Host momentarily disconnected. Holding room until{" "}
-          {new Date(hostGraceExpiresAt).toLocaleTimeString()}...
+          <div className="row-between" style={{ gap: 8 }}>
+            <span>
+              Host momentarily disconnected. Holding room until{" "}
+              {new Date(hostGraceExpiresAt).toLocaleTimeString()}...
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => peerRef.current?.reconnectNow()}
+            >
+              Retry Connection
+            </button>
+          </div>
         </div>
       )}
 
@@ -398,6 +519,7 @@ export function PlayerStage({
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
+                clearLastActiveRoom();
                 cleanupConnection();
                 setJoinedRoomCode(null);
                 setState(null);
