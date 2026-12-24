@@ -198,6 +198,7 @@ export interface ScoringProfile {
   multiplierStep?: number;
   fff?: FffConfig;
   overrides: Record<string, QuestionScoringOverride>;
+  scopedBankId?: string;
   createdAtMs: number;
   updatedAtMs: number;
 }
@@ -218,6 +219,7 @@ export interface ModeSettings<S = ClassicModeOptions> {
   introMs: number;
   lateGraceMs: number;
   options: S;
+  scopedBankId?: string;
   createdAtMs: number;
   updatedAtMs: number;
 }

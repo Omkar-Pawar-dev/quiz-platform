@@ -107,6 +107,14 @@ export function validateModeSettings(
   if (!isFiniteNumber(input.createdAtMs) || !isFiniteNumber(input.updatedAtMs)) {
     errors.push("createdAtMs and updatedAtMs must be finite numbers.");
   }
+  let scopedBankId: string | undefined;
+  if (input.scopedBankId !== undefined) {
+    if (!isNonEmptyString(input.scopedBankId, MAX_ID_LEN)) {
+      errors.push("scopedBankId must be a non-empty string.");
+    } else {
+      scopedBankId = input.scopedBankId;
+    }
+  }
   if (errors.length > 0 || !mode) {
     return { valid: false, errors };
   }
@@ -122,8 +130,37 @@ export function validateModeSettings(
       introMs: input.introMs as number,
       lateGraceMs: input.lateGraceMs as number,
       options: validatedOptions,
+      ...(scopedBankId !== undefined ? { scopedBankId } : {}),
       createdAtMs: input.createdAtMs as number,
       updatedAtMs: input.updatedAtMs as number,
     },
   };
+}
+
+function serializeModeRuleSignature(settings: ModeSettings<unknown>): string {
+  const mode = getQuizMode(settings.modeId);
+  const validatedOptions = mode ? mode.validateSettings(settings.options ?? {}) : settings.options;
+  return JSON.stringify({
+    modeId: settings.modeId,
+    timeLimitSec: settings.timeLimitSec,
+    introMs: settings.introMs,
+    lateGraceMs: settings.lateGraceMs,
+    options: validatedOptions,
+  });
+}
+
+export function findDuplicateGlobalModeSettings(
+  candidate: ModeSettings<unknown>,
+  settingsList: ModeSettings<unknown>[],
+  excludeId?: string
+): ModeSettings<unknown> | null {
+  const sig = serializeModeRuleSignature(candidate);
+  for (const item of settingsList) {
+    if (item.scopedBankId) continue;
+    if (excludeId && item.id === excludeId) continue;
+    if (serializeModeRuleSignature(item) === sig) {
+      return item;
+    }
+  }
+  return null;
 }

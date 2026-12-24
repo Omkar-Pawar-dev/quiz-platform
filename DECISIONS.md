@@ -74,6 +74,13 @@ This log records architectural and implementation fill-in decisions made while b
 - Implemented auto-advance as a wall-clock countdown in `HostStage.tsx` (fed by read-only `autoAdvance`/`autoAdvanceDelaySec` on `HostEngineStateView`) on both `QUESTION_REVEAL → LEADERBOARD` and `LEADERBOARD → Next Question / Final Podium`. Countdown pauses only when the host explicitly clicks **Pause** (not on tab switch).
 - Aligned `ModeEditor.tsx` with `QuestionEditor` and `ScoringEditor` by separating `syncedPropId` from `draftSourceId` (`null` for unsaved drafts), adding a live `(unsaved)` dropdown entry, and guarding `+ New Mode Preset` / preset switching against accidental data loss.
 
+## 2026-12-24: Global vs. Questionnaire-Scoped Presets (Step 3 of 3)
+- Added optional `scopedBankId?: string` on `ScoringProfile` and `ModeSettings` so existing saved presets remain global by default.
+- Grouped dropdowns in `ModeEditor`, `ScoringEditor`, and `HostStage` into **Global Presets** and **For This Sheet** (`<optgroup>`), hiding presets scoped to other sheets.
+- Kept reusable scoring profiles free of embedded `overrides` (`overrides: {}`); per-question scoring overrides continue to live in the IndexedDB v2 `bankScoringOverrides` store while `scopedBankId` scopes the saved preset visibility.
+- Added normalized rule-signature duplicate checks (`findDuplicateGlobalScoringProfile`, `findDuplicateGlobalModeSettings`) when saving global presets or global copies stripped of per-question customizations.
+
+
 
 ## 2026-12-24: Studio Navigation Restructuring & History Tab (Step 1 of 3)
 - Grouped **Questions**, **Scoring**, and **Mode & Time** under a single **Question Editor** primary tab so users clearly see that scoring and timing rules pair with the active questionnaire.

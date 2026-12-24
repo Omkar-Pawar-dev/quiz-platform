@@ -344,9 +344,12 @@ describe("Host Editors (Step 5.1)", () => {
     expect(screen.getByText("Custom per-question multipliers active")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Save Scoring Profile"));
+    expect(screen.getByRole("dialog", { name: "Scoring profile scope options" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save for This Sheet Only" }));
     await waitFor(async () => {
       const savedProfile = await db.getScoringProfile(defaultProfile.id);
       expect(savedProfile?.overrides).toEqual({});
+      expect(savedProfile?.scopedBankId).toBe(bank.id);
       expect(savedProfile?.fff?.mode).toBe("TOP_N_DECAY");
       const savedOverrides = await db.getBankScoringOverrides(bank.id);
       expect(savedOverrides?.overrides["b1_q1"]?.multiplier).toBe(3);
@@ -423,5 +426,86 @@ describe("Host Editors (Step 5.1)", () => {
     // Clicking + New Mode Preset again on an empty default draft is a no-op
     fireEvent.click(screen.getByRole("button", { name: "+ New Mode Preset" }));
     expect(select.selectedOptions[0]?.textContent).toBe("New Mode Preset (unsaved)");
+  });
+
+  it("prompts for scoped save and duplicate global copy in ModeEditor", async () => {
+    const db = new QuizDb(`test-mode-scoped-${Date.now()}`);
+    const bankA: QuestionBank = {
+      id: "bank_a",
+      schemaVersion: SCHEMA_VERSION,
+      title: "Sheet A",
+      createdAtMs: 1,
+      updatedAtMs: 1,
+      questions: [
+        {
+          id: "qa1",
+          type: "TRUE_FALSE",
+          prompt: "Sky is blue",
+          trueLabel: "True",
+          falseLabel: "False",
+          correctValue: true,
+        },
+      ],
+    };
+    const global30 = createDefaultModeSettings("default-mode");
+    const otherSheetMode: ModeSettings<unknown> = {
+      ...createDefaultModeSettings("other-mode"),
+      name: "Other Sheet Only",
+      scopedBankId: "bank_other",
+    };
+    await db.saveModeSettings(global30);
+    await db.saveModeSettings(otherSheetMode);
+
+    function ScopedModeHarness() {
+      const [settingsList, setSettingsList] = useState<ModeSettings<unknown>[]>([
+        global30,
+        otherSheetMode,
+      ]);
+      const [selectedId, setSelectedId] = useState<string | null>(global30.id);
+      return (
+        <ModeEditor
+          db={db}
+          settingsList={settingsList}
+          selectedModeSettingsId={selectedId}
+          activeBank={bankA}
+          onSelectModeSettings={setSelectedId}
+          onModeSettingsChanged={(next, selectId) => {
+            setSettingsList(next);
+            if (selectId !== undefined) setSelectedId(selectId);
+          }}
+        />
+      );
+    }
+
+    render(<ScopedModeHarness />);
+
+    // Preset scoped to another sheet is hidden
+    const select = screen.getByLabelText("Saved Presets") as HTMLSelectElement;
+    expect(Array.from(select.options).some((o) => o.textContent === "Other Sheet Only")).toBe(false);
+
+    // Customize per-question time limit and base time limit -> save prompts with global copy option
+    fireEvent.change(screen.getByLabelText("Default Time Limit (5–300 sec)"), {
+      target: { value: "45" },
+    });
+    const perQInput = screen.getByPlaceholderText("45");
+    fireEvent.change(perQInput, { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText("Preset Name"), { target: { value: "Sheet A Pace" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Mode Settings" }));
+
+    expect(screen.getByRole("dialog", { name: "Mode preset scope options" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save for This Sheet + Global Copy (stripped)" })
+    );
+
+    await waitFor(async () => {
+      const all = await db.listModeSettings();
+      const scoped = all.find((m) => m.name === "Sheet A Pace");
+      const globalCopy = all.find((m) => m.name === "Sheet A Pace (Global)");
+      expect(scoped?.scopedBankId).toBe("bank_a");
+      expect(scoped?.perQuestionTimeLimitSec["qa1"]).toBe(20);
+      expect(globalCopy?.scopedBankId).toBeUndefined();
+      expect(globalCopy?.perQuestionTimeLimitSec).toEqual({});
+      expect(globalCopy?.timeLimitSec).toBe(45);
+    });
   });
 });

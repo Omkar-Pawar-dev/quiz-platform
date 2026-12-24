@@ -35,7 +35,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Step 1 of 3 | Host Studio nav (**Live Stage** \| **Question Editor** \| **History**), `HistoryView`, bulk JSON/CSV export (`feat/studio-nav-and-history`) | passed & promoted to `master` (`bf3e325`) | `df77c50` |
 | README Sync | Synced visitor `README.md` edits from `origin/master` into local `dev` | local only (not yet pushed to `origin/dev`) | `4e52e19` |
 | Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & merged locally (not yet pushed to `origin/dev`) | `aaf6334` |
-| Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | in progress | pending |
+| Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
@@ -259,6 +259,19 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Added wall-clock countdown on both `QUESTION_REVEAL → LEADERBOARD` and `LEADERBOARD → Next Question / Final Podium`, with **Pause / Resume** and immediate-advance buttons (pauses only when the host clicks **Pause**).
 - **Tests:** Expanded `shared/modes/classic.test.ts` and added `ModeEditor` test in `client/src/ui/host/editors.test.tsx`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 57 tests); `npm run build` passed.
+
+### Scoped Presets & Duplicate Global Check (`feat/scoped-presets`, Step 3 of 3)
+- **Shared Schema & Helpers (`shared/types.ts`, `shared/scoring.ts`, `shared/modes/registry.ts`):**
+  - Added optional `scopedBankId?: string` to `ScoringProfile` and `ModeSettings` with runtime validation.
+  - Added `partitionPresetsByScope()`, `findDuplicateGlobalScoringProfile()`, and `findDuplicateGlobalModeSettings()`.
+- **Editor Save Prompts & Grouped Dropdowns (`client/src/ui/host/ModeEditor.tsx`, `client/src/ui/host/ScoringEditor.tsx`):**
+  - Grouped preset dropdowns into `<optgroup label="Global Presets">` and `<optgroup label="For This Sheet">`, hiding presets scoped to other questionnaires.
+  - Saving a preset with per-question overrides opens an inline prompt offering **Save for This Sheet Only**, **Save for This Sheet + Global Copy (stripped)**, or **Cancel** (noting if a matching global preset already exists).
+  - Saving without per-question overrides checks for identical global presets and offers **Use Existing**, **Save Anyway**, or **Cancel**.
+- **Live Stage Launch Dropdowns (`client/src/ui/host/HostStage.tsx`):**
+  - Filtered and grouped **Scoring Profile** and **Mode Settings** dropdowns by the selected question sheet using `partitionPresetsByScope()`, with automatic fallback to the first visible preset.
+- **Tests:** Expanded `shared/modes/classic.test.ts` and `client/src/ui/host/editors.test.tsx`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 58 tests); `npm run build` passed.
 
 ## Future Evolution Agenda (Not Yet Implemented)
 - Move the quiz mode selector onto the **Live Stage** launch screen.

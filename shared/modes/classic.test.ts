@@ -5,9 +5,11 @@ import { classicMode } from "./classic.js";
 import {
   createDefaultModeSettings,
   createPresetModeSettings,
+  findDuplicateGlobalModeSettings,
   getQuizMode,
   validateModeSettings,
 } from "./registry.js";
+import { findDuplicateGlobalScoringProfile, partitionPresetsByScope } from "../scoring.js";
 
 const sampleQuestion: Question = {
   id: "q1",
@@ -82,6 +84,26 @@ describe("classic mode and registry", () => {
       { id: "default-mode", name: "Classic 30s", timeLimitSec: 30 },
       { id: "classic-60s", name: "Classic 60s", timeLimitSec: 60 },
     ]);
+
+    // Scoped presets and duplicate global detection
+    const scopedMode = { ...defaults, id: "scoped-1", name: "Sheet A Mode", scopedBankId: "bank_a" };
+    expect(validateModeSettings(scopedMode).valid).toBe(true);
+    expect(findDuplicateGlobalModeSettings({ ...defaults, id: "dup", name: "Copy" }, [defaults, scopedMode])?.id).toBe(
+      defaults.id
+    );
+    expect(findDuplicateGlobalModeSettings({ ...defaults, id: "dup", timeLimitSec: 45 }, [defaults])).toBeNull();
+
+    const scopedModeB = { ...defaults, id: "scoped-2", name: "Sheet B Mode", scopedBankId: "bank_b" };
+    const partitioned = partitionPresetsByScope([defaults, scopedMode, scopedModeB], "bank_a");
+    expect(partitioned.global.map((p) => p.id)).toEqual([defaults.id]);
+    expect(partitioned.scoped.map((p) => p.id)).toEqual(["scoped-1"]);
+
+    const pGlobal = createDefaultScoringProfile("g1");
+    const pDup = { ...createDefaultScoringProfile("g2"), name: "Duplicate Global" };
+    expect(findDuplicateGlobalScoringProfile(pDup, [pGlobal])?.id).toBe("g1");
+    expect(
+      findDuplicateGlobalScoringProfile({ ...pDup, basePoints: 2000 }, [pGlobal])
+    ).toBeNull();
   });
 
   it("checks canAnswer and shouldEndRound rules", () => {
