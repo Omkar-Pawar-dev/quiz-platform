@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildLeaderboardSync,
   buildQuestionReveal,
+  computeFffBonus,
   createDefaultScoringProfile,
   gradeRoundAnswers,
   importQuestionBankFromJson,
   isAnswerCorrect,
   normalizeAnswerText,
   rankLeaderboard,
+  resolveQuestionScoring,
   shuffleOrderingItems,
   toPublicQuestion,
   validateQuestionBank,
@@ -282,5 +284,41 @@ describe("scoring", () => {
     expect(sync.top).toHaveLength(10);
     expect(sync.self?.playerId).toBe("id_12");
     expect(sync.self?.rank).toBe(13);
+  });
+
+  it("supports TOP_N_DECAY and AUTO fastest-finger bonus modes", () => {
+    const topNProfile = createDefaultScoringProfile();
+    topNProfile.fff = { mode: "TOP_N_DECAY", maxBonus: 500, topN: 5 };
+    expect([1, 2, 3, 4, 5, 6].map((r) => computeFffBonus(r, 10, topNProfile))).toEqual([
+      500, 400, 300, 200, 100, 0,
+    ]);
+
+    const autoProfile = createDefaultScoringProfile();
+    autoProfile.fff = { mode: "AUTO", maxBonus: 500 };
+    expect([1, 2, 3, 4, 5].map((r) => computeFffBonus(r, 5, autoProfile))).toEqual([
+      500, 375, 250, 125, 0,
+    ]);
+    expect(computeFffBonus(1, 1, autoProfile)).toBe(500);
+  });
+
+  it("supports INCREASING_LIMIT and INCREASING_STEP multiplier progression", () => {
+    const limitProfile = createDefaultScoringProfile();
+    limitProfile.multiplier = 1;
+    limitProfile.multiplierMode = "INCREASING_LIMIT";
+    limitProfile.endMultiplier = 2;
+    expect(resolveQuestionScoring("q1", limitProfile, 0, 5).multiplier).toBe(1);
+    expect(resolveQuestionScoring("q1", limitProfile, 2, 5).multiplier).toBe(1.5);
+    expect(resolveQuestionScoring("q1", limitProfile, 4, 5).multiplier).toBe(2);
+
+    const stepProfile = createDefaultScoringProfile();
+    stepProfile.multiplier = 1;
+    stepProfile.multiplierMode = "INCREASING_STEP";
+    stepProfile.multiplierStep = 0.5;
+    expect(resolveQuestionScoring("q1", stepProfile, 0, 5).multiplier).toBe(1);
+    expect(resolveQuestionScoring("q1", stepProfile, 1, 5).multiplier).toBe(1.5);
+    expect(resolveQuestionScoring("q1", stepProfile, 3, 5).multiplier).toBe(2.5);
+
+    stepProfile.overrides["q1"] = { multiplier: 4 };
+    expect(resolveQuestionScoring("q1", stepProfile, 1, 5).multiplier).toBe(4);
   });
 });

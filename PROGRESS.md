@@ -210,3 +210,19 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Saved Sheets dropdown switching reuses the same guard (`"Save & Switch"` / `"Discard & Switch"` / `"Cancel"` for unsaved drafts; `"Update & Switch"` / `"Revert & Switch"` / `"Cancel"` for dirty saved sheets).
 - **Tests (`client/src/ui/host/editors.test.tsx`):** Added 5 UI tests covering clean reset + untouched no-op, valid auto-save, invalid unsaved discard modal, dirty saved revert/update modal, and dropdown switch guard.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 53 tests); `npm run build` passed.
+
+### Scoring Editor Redesign & Footer TURN Menu (`feat/scoring-redesign-and-turn-menu`)
+- **TURN Toggle Relocation:**
+  - Removed the visible **Force TURN relay** checkboxes from `client/src/ui/host/HostStage.tsx` and `client/src/ui/player/PlayerStage.tsx`.
+  - Moved the session-only toggle (`forceRelay`, default `false` → `iceTransportPolicy: "all"`) into a subtle **Network ▾** popover next to **Privacy Notice** in the footer of `client/src/App.tsx`.
+- **Shared Scoring Model (`shared/types.ts`, `shared/scoring.ts`):**
+  - Added `MultiplierMode` (`LINEAR`, `INCREASING_LIMIT`, `INCREASING_STEP`) and `FffConfig` (`TOP_3`, `TOP_N_DECAY`, `AUTO`).
+  - Added `computeFffBonus()` (`TOP_N_DECAY`: `round(max * (N - r + 1) / N)`; `AUTO`: linear decay across correct answers only so slowest correct gets `0`), `SCORING_PRESETS` (`Standard`, `Accuracy Only`, `Speed Rush`), and updated `resolveQuestionScoring()` / `gradeRoundAnswers()` with `questionIndex` & `totalQuestions` (backwards-compatible with legacy saved profiles).
+- **Per-Bank Override Storage (`client/src/storage/quizDb.ts`, `client/src/engine/hostGameEngine.ts`, `client/src/ui/host/HostStage.tsx`):**
+  - Bumped `QUIZ_DB_VERSION` to `2` and added `bankScoringOverrides` object store keyed by `bankId`.
+  - Reusable presets/profiles never persist per-question overrides globally (`overrides: {}`); `HostStage` merges the active bank's overrides into an ephemeral session profile copy on room launch without mutating either the preset or the question sheet.
+- **Points & Scoring Editor UI (`client/src/ui/host/ScoringEditor.tsx`):**
+  - Moved **Saved Profiles** dropdown right next to **+ New Profile**, fixed the render-time sync bug (`syncedPropId` vs `draftSourceId === null`), and added the same temporary `(unsaved)` option + dirty-profile guard as `QuestionEditor`.
+  - Added Quick Presets, single **Speed Bonus Share** slider (`0–100%`) with plain-English help text + live score preview (Instant / Halfway / Last Second), **Question Multiplier** mode selector (with automatic custom per-question override indicator), and all 3 **Fastest Finger First** modes with live preview.
+- **Tests:** Added unit/UI tests in `shared/scoring.test.ts`, `client/src/App.test.tsx`, and `client/src/ui/host/editors.test.tsx`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 56 tests); `npm run build` passed.

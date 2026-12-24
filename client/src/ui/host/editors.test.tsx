@@ -299,4 +299,70 @@ describe("Host Editors (Step 5.1)", () => {
     fireEvent.click(screen.getByText("Discard & Switch"));
     expect((screen.getByLabelText("Sheet Title") as HTMLInputElement).value).toBe("Saved Sheet");
   });
+
+  it("supports presets, Speed Bonus slider, FFF modes, per-bank overrides, and + New Profile guard", async () => {
+    const db = new QuizDb(`scoring-redesign-${Math.random().toString(36).slice(2)}`);
+    dbs.push(db);
+    const bank = makeSavedBank("b1", "Math Quiz", "2 + 2 = ?");
+    await db.saveQuestionBank(bank);
+    const defaultProfile = createDefaultScoringProfile();
+    await db.saveScoringProfile(defaultProfile);
+
+    function ScoringHarness() {
+      const [profiles, setProfiles] = useState([defaultProfile]);
+      const [selectedId, setSelectedId] = useState<string | null>(defaultProfile.id);
+      return (
+        <ScoringEditor
+          db={db}
+          profiles={profiles}
+          selectedProfileId={selectedId}
+          activeBank={bank}
+          onSelectProfile={setSelectedId}
+          onProfilesChanged={(next, selectId) => {
+            setProfiles(next);
+            if (selectId !== undefined) setSelectedId(selectId);
+          }}
+        />
+      );
+    }
+
+    render(<ScoringHarness />);
+
+    // Apply Speed Rush preset and switch FFF to Top N Decay
+    fireEvent.click(screen.getByText("Speed Rush"));
+    expect(screen.getByText(/Speed Bonus Share: 80%/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Fastest Finger First Mode"), {
+      target: { value: "TOP_N_DECAY" },
+    });
+    expect(screen.getByText(/#1: \+500/)).toBeTruthy();
+
+    // Add per-question multiplier override -> saved per bank, NOT inside global profile
+    const multInputs = screen.getAllByPlaceholderText("1");
+    fireEvent.change(multInputs[0]!, { target: { value: "3" } });
+    expect(screen.getByText("Custom per-question multipliers active")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Save Scoring Profile"));
+    await waitFor(async () => {
+      const savedProfile = await db.getScoringProfile(defaultProfile.id);
+      expect(savedProfile?.overrides).toEqual({});
+      expect(savedProfile?.fff?.mode).toBe("TOP_N_DECAY");
+      const savedOverrides = await db.getBankScoringOverrides(bank.id);
+      expect(savedOverrides?.overrides["b1_q1"]?.multiplier).toBe(3);
+    });
+
+    // + New Profile opens fresh unsaved profile and shows it in the dropdown next to the button
+    fireEvent.click(screen.getByText("+ New Profile"));
+    const select = screen.getByLabelText("Saved Profiles") as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent).toBe("New Profile (unsaved)");
+
+    // Edit and switch back -> prompts to save unsaved profile
+    fireEvent.change(screen.getByLabelText("Profile Name"), { target: { value: "Temp Profile" } });
+    fireEvent.change(select, { target: { value: defaultProfile.id } });
+    expect(screen.getByText("Save unsaved profile?")).toBeTruthy();
+    fireEvent.click(screen.getByText("Discard & Switch"));
+    expect((screen.getByLabelText("Profile Name") as HTMLInputElement).value).toBe(
+      defaultProfile.name
+    );
+  });
 });

@@ -23,6 +23,7 @@ import { ReportView } from "../shared/ReportView.js";
 export interface PlayerStageProps {
   initialRoomCode?: string;
   initialForceRelay?: boolean;
+  forceRelay?: boolean;
   onExitToLanding?: () => void;
 }
 
@@ -86,14 +87,15 @@ function mapSignalingError(code: SignalingErrorCode, fallback: string): string {
 export function PlayerStage({
   initialRoomCode = "",
   initialForceRelay = false,
+  forceRelay: forceRelayProp,
   onExitToLanding,
 }: PlayerStageProps) {
+  const forceRelay = forceRelayProp ?? initialForceRelay;
   const [roomInput, setRoomInput] = useState(normalizeRoomCode(initialRoomCode));
   const [nicknameInput, setNicknameInput] = useState(() => {
     const code = normalizeRoomCode(initialRoomCode);
     return isValidRoomCode(code) ? loadSavedIdentity(code)?.nickname ?? "" : "";
   });
-  const [forceRelay, setForceRelay] = useState(initialForceRelay);
   const [joinedRoomCode, setJoinedRoomCode] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [connStatus, setConnStatus] = useState<PlayerConnectionStatus>("idle");
@@ -323,14 +325,6 @@ export function PlayerStage({
               onChange={(e) => setNicknameInput(e.target.value)}
             />
           </div>
-          <label className="row" style={{ marginBottom: 14 }}>
-            <input
-              type="checkbox"
-              checked={forceRelay}
-              onChange={(e) => setForceRelay(e.target.checked)}
-            />
-            Force TURN relay (use on strict cellular/firewall networks)
-          </label>
           <div className="row-between">
             {onExitToLanding && (
               <button type="button" className="btn btn-secondary" onClick={onExitToLanding}>

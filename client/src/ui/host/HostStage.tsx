@@ -33,6 +33,7 @@ export interface HostStageProps {
   onSelectProfile: (id: string) => void;
   onSelectMode: (id: string) => void;
   initialForceRelay?: boolean;
+  forceRelay?: boolean;
 }
 
 const TILE_SHAPES = ["▲", "◆", "●", "■", "★", "⬟"];
@@ -55,8 +56,9 @@ export function HostStage({
   onSelectProfile,
   onSelectMode,
   initialForceRelay = false,
+  forceRelay: forceRelayProp,
 }: HostStageProps) {
-  const [forceRelay, setForceRelay] = useState(initialForceRelay);
+  const forceRelay = forceRelayProp ?? initialForceRelay;
   const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
@@ -205,6 +207,11 @@ export function HostStage({
 
     cleanupSession();
     setCreatingRoom(true);
+    const bankOverrides = await db.getBankScoringOverrides(bank.id);
+    const effectiveProfile = {
+      ...profile,
+      overrides: bankOverrides?.overrides ?? {},
+    };
     const hostToken = generateSecureToken();
     const signaling = new SignalingClient();
     signaling.onStatusChange(setSignalingStatus);
@@ -223,7 +230,7 @@ export function HostStage({
           db,
           transport: peerManager,
           bank,
-          scoringProfile: profile,
+          scoringProfile: effectiveProfile,
           modeSettings: mode,
           roomCode: msg.roomCode,
           hostToken,
@@ -435,15 +442,6 @@ export function HostStage({
               </select>
             </div>
           </div>
-
-          <label className="row" style={{ marginBottom: 14 }}>
-            <input
-              type="checkbox"
-              checked={forceRelay}
-              onChange={(e) => setForceRelay(e.target.checked)}
-            />
-            Force TURN relay (<code>iceTransportPolicy: "relay"</code>)
-          </label>
 
           <button
             type="button"

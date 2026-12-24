@@ -55,6 +55,8 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
   const [roomCode, setRoomCode] = useState<string>(initial.roomCode);
   const [landingCodeInput, setLandingCodeInput] = useState("");
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
+  const [forceRelay, setForceRelay] = useState(initial.forceRelay);
 
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [profiles, setProfiles] = useState<ScoringProfile[]>([]);
@@ -250,6 +252,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 onSelectProfile={setSelectedProfileId}
                 onSelectMode={setSelectedModeId}
                 initialForceRelay={initial.forceRelay}
+                forceRelay={forceRelay}
               />
             )}
 
@@ -300,6 +303,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
           <PlayerStage
             initialRoomCode={roomCode}
             initialForceRelay={initial.forceRelay}
+            forceRelay={forceRelay}
             onExitToLanding={goLanding}
           />
         )}
@@ -310,7 +314,47 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
         answers &amp; scores stay on the host device • TURN relays may observe peer IP/traffic.{" "}
         <button type="button" onClick={() => setPrivacyOpen(true)}>
           Privacy Notice
-        </button>
+        </button>{" "}
+        <span style={{ position: "relative", display: "inline-block", marginLeft: 8 }}>
+          <button
+            type="button"
+            aria-expanded={networkMenuOpen}
+            onClick={() => setNetworkMenuOpen((prev) => !prev)}
+          >
+            Network ▾
+          </button>
+          {networkMenuOpen && (
+            <div
+              role="menu"
+              style={{
+                position: "absolute",
+                right: 0,
+                bottom: "calc(100% + 8px)",
+                minWidth: 240,
+                padding: 12,
+                borderRadius: 10,
+                background: "var(--surface, #fff)",
+                border: "1px solid var(--border, #d0d7de)",
+                boxShadow: "0 8px 24px rgba(0, 0, 0, 0.14)",
+                textAlign: "left",
+                zIndex: 50,
+              }}
+            >
+              <label className="row" style={{ marginBottom: 4, fontSize: "0.85rem", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={forceRelay}
+                  onChange={(e) => setForceRelay(e.target.checked)}
+                />
+                Force TURN relay
+              </label>
+              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                Auto-switches between direct WebRTC and TURN by default. Enable only on strict
+                firewalls (resets on reload).
+              </div>
+            </div>
+          )}
+        </span>
       </footer>
 
       {privacyOpen && (

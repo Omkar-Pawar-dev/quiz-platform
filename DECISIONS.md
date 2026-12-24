@@ -60,3 +60,10 @@ This log records architectural and implementation fill-in decisions made while b
 - Represented the active unsaved sheet as a live temporary option (`{title} (unsaved)`) in the Saved Sheets dropdown, tracked via `draftSourceId === null` separately from `syncedPropBankId` so React re-renders never clobber the draft back to the previously selected saved bank.
 - Reused the same dirty-sheet modal guard for both `+ New Sheet` and switching sheets via the Saved Sheets dropdown.
 - Kept the reset silent on clean/discarded resets, showing `"Previous sheet saved."` only when a previous sheet was actually saved.
+
+## 2026-12-24: Scoring Editor Redesign & Footer TURN Toggle
+- Moved **Force TURN relay** out of Host/Join forms into a session-only **Network ▾** menu beside **Privacy Notice** in the footer so the default path stays clean and prefers direct WebRTC (`iceTransportPolicy: "all"`) with automatic TURN fallback.
+- Replaced raw `baseWeight` / `timeWeight` fields in the UI with a single **Speed Bonus Share** slider (`0–100%`) and live Instant/Halfway/Last Second preview, while keeping `baseWeight` and `timeWeight` fields backwards-compatible in `ScoringProfile`.
+- Kept reusable scoring profiles strictly free of per-question overrides (`overrides: {}`). Per-question customizations are stored in a new IndexedDB v2 store (`bankScoringOverrides`, keyed by `bankId`) and merged only into the live session's scoring copy when launching a room.
+- Implemented 3 Fastest Finger First modes: `TOP_3`, `TOP_N_DECAY` (`round(max * (N - r + 1) / N)` so all top N receive > 0), and `AUTO` (linear decay across correct players only, slowest correct gets `0`).
+- Implemented `LINEAR`, `INCREASING_LIMIT`, and `INCREASING_STEP` multiplier progression modes, with per-question multiplier overrides automatically taking precedence.
