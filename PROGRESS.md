@@ -36,13 +36,13 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | README Sync | Synced visitor `README.md` edits from `origin/master` into `dev` | pushed to `origin/dev` | `4e52e19` |
 | Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & pushed to `origin/dev` | `aaf6334` |
 | Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & pushed to `origin/dev` | `568ddba` |
-| Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | passed & merged locally (not yet pushed to `origin/dev`) | `c7d3bd6` |
-| Track A2 | Frontend makeover: Landing page, header & footer refresh (`client/src/App.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `91318a7` |
-| Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `c65d53d` |
-| Track A4 | Frontend makeover: Scoring, Mode & History polish + explainability (`ScoringEditor`, `ModeEditor`, `HistoryView`) | passed & merged locally (not yet pushed to `origin/dev`) | `bde50a4` |
-| Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `24fb5d0` |
-| Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | passed & merged locally (not yet pushed to `origin/dev`) | `6b6d97e` |
-| Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | `fa46a3d` |
+| Track A1 | Frontend makeover: Design system & CSS tokens (`client/src/ui/theme.css`) | passed & pushed to `origin/dev` | `c7d3bd6` |
+| Track A2 | Frontend makeover: Landing page, header & footer refresh (`client/src/App.tsx`) | passed & pushed to `origin/dev` | `91318a7` |
+| Track A3 | Frontend makeover: Question Editor & CSV modal polish (`QuestionEditor.tsx`) | passed & pushed to `origin/dev` | `c65d53d` |
+| Track A4 | Frontend makeover: Scoring, Mode & History polish + explainability (`ScoringEditor`, `ModeEditor`, `HistoryView`) | passed & pushed to `origin/dev` | `bde50a4` |
+| Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | passed & pushed to `origin/dev` | `24fb5d0` |
+| Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | passed & pushed to `origin/dev` | `6b6d97e` |
+| Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & pushed to `origin/dev` | `fa46a3d` |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
@@ -288,21 +288,16 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Tests:** Expanded `shared/modes/classic.test.ts` and `client/src/ui/host/editors.test.tsx`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 58 tests); `npm run build` passed.
 
-## Planned Future Tracks (Not Yet Implemented)
+### Track A — Frontend Makeover & UI Explainability (`A1`–`A6` + `Track A Polish`, Passed & Pushed to `origin/dev`)
+- **Step A1 (`feat/ui-design-system`, `c7d3bd6`):** Modernized `client/src/ui/theme.css` (palette, typography scale, radial background, sticky blurred `.app-header`, `.card` / `.card-subtle` elevation, pill/banner styling, tactile `.answer-tile` states, `:focus-visible` rings, `prefers-reduced-motion`).
+- **Step A2 (`feat/ui-landing`, `91318a7`):** Refreshed Landing hero, Join/Host cards, 3-card **How it works** strip, `.subtabs` under **Question Editor**, and contrast-fixed `.network-popover` in `client/src/App.tsx`.
+- **Step A3 (`feat/ui-question-editor`, `c65d53d`):** Polished `QuestionEditor.tsx` with `.editor-header`, `.question-card` headers, `.option-input` rows, uploaded-image status pills + **Clear Image**, and `.editor-footer-bar`.
+- **Step A4 (`feat/ui-editors-history`, `bde50a4`):** Standardized `.editor-header` / `.editor-footer-bar` across `ScoringEditor.tsx`, `ModeEditor.tsx`, and `HistoryView.tsx`, added plain-English `.field-hint` explanations in `ModeEditor`, and styled mode pills in `HistoryView`.
+- **Step A5 (`feat/ui-host-stage`, `24fb5d0`):** Upgraded `HostStage.tsx` and `ReportView.tsx` with `.stage-status-bar`, `.lobby-hero` + `.qr-box`, silver/bronze 2nd/3rd `.podium-card` styling, and fixed `View History →` contrast (`btn-secondary`).
+- **Step A6 (`feat/ui-player-stage`, `6b6d97e`):** Added `.join-card`, `.player-shell`, and dark translucent `.player-hud` in `PlayerStage.tsx`.
+- **Track A Polish (`feat/ui-controls-polish`, `fa46a3d`):** Styled all `<select>` elements globally (with `@supports (appearance: base-select)` + `::picker(select)` for modern Edge/Chrome), styled `<input type="file">::file-selector-button`, and wrapped **End round early** in its own `.card-subtle` box with a `.field-hint` in `ModeEditor.tsx`.
 
-### Track A — Frontend Makeover & UI Explainability
-- **Step A1: Design System & CSS Tokens (`feat/ui-design-system`)**
-  - Modernize `client/src/ui/theme.css` (color palette, typography scale, layered surfaces/glassmorphism, refined buttons, inputs, pills, and spacing tokens).
-- **Step A2: Landing Page, Header & Footer Refresh (`feat/ui-landing`)**
-  - Upgrade the Landing hero, Join vs. Host cards, header navigation, and Network/Privacy footer popovers in `client/src/App.tsx`.
-- **Step A3: Question Editor & CSV Modal Polish (`feat/ui-question-editor`)**
-  - Improve layout hierarchy, question cards/list spacing, image upload clarity, and CSV import modal UX in `QuestionEditor.tsx`.
-- **Step A4: Scoring, Mode & History Polish + Explainability (`feat/ui-editors-history`)**
-  - Refine visual density and add plain-English inline hints/tooltips across `ScoringEditor.tsx`, `ModeEditor.tsx`, and `HistoryView.tsx`.
-- **Step A5: Host Live Stage & ReportView Polish (`feat/ui-host-stage`)**
-  - Upgrade `HostStage.tsx` and `ReportView.tsx`: cleaner launch card, sharper QR lobby, animated timer bar, bolder Reveal / Standings / Podium views.
-- **Step A6: Player Stage Mobile & Answer-Tile Polish (`feat/ui-player-stage`)**
-  - Upgrade `PlayerStage.tsx`: cleaner join screen, tactile Kahoot-style answer tiles, mobile-friendly spacing, and clearer feedback/reconnecting states.
+## Planned Future Tracks (Not Yet Implemented)
 
 ### Track B — New Quiz Modes
 - **Step B1: Live Stage Mode Selector (`feat/live-mode-selector`)**
