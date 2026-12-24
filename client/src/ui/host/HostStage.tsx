@@ -575,9 +575,9 @@ export function HostStage({
           </button>
 
           {pastReports.length > 0 && onOpenHistory && (
-            <p style={{ margin: "12px 0 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+            <p style={{ margin: "14px 0 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
               {pastReports.length} past session report(s) saved locally.{" "}
-              <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenHistory}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenHistory}>
                 View History →
               </button>
             </p>
@@ -592,22 +592,27 @@ export function HostStage({
 
   return (
     <div>
-      <div className="banner-warn">
-        Keep this host tab visible. Signaling: <strong>{signalingStatus}</strong> • Connected players:{" "}
-        <strong>{engineState.connectedCount}</strong> / {engineState.players.length}
+      <div className="stage-status-bar">
+        <span>Keep this host tab visible during the quiz.</span>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="pill">Signaling: {signalingStatus}</span>
+          <span className="pill ok">
+            Players: {engineState.connectedCount} / {engineState.players.length}
+          </span>
+        </div>
       </div>
 
       {roomError && <div className="banner-error">{roomError}</div>}
 
       {engineState.phase === "LOBBY" && (
         <div className="card">
-          <div className="row-between" style={{ alignItems: "flex-start" }}>
+          <div className="lobby-hero">
             <div>
-              <p style={{ margin: "0 0 6px", color: "var(--text-muted)", fontWeight: 700 }}>
+              <p style={{ margin: "0 0 6px", color: "var(--text-muted)", fontWeight: 700, fontSize: "0.82rem", letterSpacing: "0.06em" }}>
                 JOIN WITH CODE OR LINK
               </p>
               <div className="room-code-display">{engineState.roomCode}</div>
-              <div className="row" style={{ marginTop: 12 }}>
+              <div className="row" style={{ marginTop: 14 }}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleCopyInvite()}>
                   {copied ? "Copied Invite Link!" : "Copy Invite Link"}
                 </button>
@@ -616,7 +621,7 @@ export function HostStage({
                 </button>
               </div>
             </div>
-            <div style={{ textAlign: "center" }}>
+            <div className="qr-box">
               <canvas
                 ref={qrCanvasRef}
                 aria-label={`QR code for room ${engineState.roomCode}`}

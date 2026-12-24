@@ -46,10 +46,10 @@ export function ReportView({ report, viewerRole, viewerPlayerId, onClose }: Repo
 
   return (
     <div className="card">
-      <div className="row-between no-print" style={{ marginBottom: 14 }}>
+      <div className="editor-header no-print">
         <div>
-          <h2 style={{ margin: 0 }}>Detailed Session Report</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          <h2>Detailed Session Report</h2>
+          <p className="editor-subtitle">
             {report.bankTitle} — Mode: {report.modeId} — {report.contestants.length} contestant(s)
           </p>
         </div>
