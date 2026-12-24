@@ -484,10 +484,10 @@ export function ScoringEditor({
 
   return (
     <div className="card">
-      <div className="row-between" style={{ marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
+      <div className="editor-header">
         <div>
-          <h2 style={{ margin: 0 }}>Points &amp; Scoring Editor</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          <h2>Points &amp; Scoring Editor</h2>
+          <p className="editor-subtitle">
             Choose a preset or create your own reusable scoring profile. Per-question tweaks are
             saved separately for each question sheet.
           </p>
@@ -1007,7 +1007,7 @@ export function ScoringEditor({
         </div>
       )}
 
-      <div className="row" style={{ justifyContent: "flex-end" }}>
+      <div className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
           Save Scoring Profile
         </button>

@@ -402,6 +402,12 @@ textarea {
   border-top: 1px solid var(--border);
 }
 
+.field-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

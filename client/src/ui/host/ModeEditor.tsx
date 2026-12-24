@@ -385,10 +385,10 @@ export function ModeEditor({
 
   return (
     <div className="card">
-      <div className="row-between" style={{ marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
+      <div className="editor-header">
         <div>
-          <h2 style={{ margin: 0 }}>Mode & Timing Editor</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          <h2>Mode &amp; Timing Editor</h2>
+          <p className="editor-subtitle">
             Configure game mode, timers, intro duration, auto-advance, and late grace window without modifying any question sheet.
           </p>
         </div>
@@ -657,6 +657,9 @@ export function ModeEditor({
             value={draft.introMs}
             onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
           />
+          <span className="field-hint">
+            Shows the prompt before answer buttons unlock (lets images preload).
+          </span>
         </div>
         <div className="field" style={{ flex: 1 }}>
           <label htmlFor="grace-ms">Late Grace (ms)</label>
@@ -669,6 +672,9 @@ export function ModeEditor({
             value={draft.lateGraceMs}
             onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
           />
+          <span className="field-hint">
+            Extra buffer for answers arriving right as the timer hits zero.
+          </span>
         </div>
       </div>
 
@@ -707,6 +713,9 @@ export function ModeEditor({
             />
             Auto-advance after reveal and leaderboard
           </label>
+          <span className="field-hint">
+            Automatically moves from Reveal → Leaderboard → Next Question without clicking.
+          </span>
           {classicOpts.autoAdvance && (
             <div className="field" style={{ maxWidth: 260, marginBottom: 0 }}>
               <label htmlFor="auto-advance-delay-sec">
@@ -776,7 +785,7 @@ export function ModeEditor({
         </div>
       )}
 
-      <div className="row" style={{ justifyContent: "flex-end" }}>
+      <div className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
           Save Mode Settings
         </button>
