@@ -54,3 +54,9 @@ This log records architectural and implementation fill-in decisions made while b
 ## GitHub Pages Environment Protection (`fix/ci-cd-pages-env`)
 - Kept GitHub's `github-pages` environment protection rule restricted to `master`/`main` instead of adding `dev`.
 - Updated `promote-to-master` to trigger `ci-cd.yml` on `ref: "master"` via `workflow_dispatch` API (using `GITHUB_TOKEN` with `actions: write`) whenever production files are promoted to `master`.
+
+## 2026-12-24: `+ New Sheet` & Dirty-Sheet Switch Guard (`QuestionEditor`)
+- Kept IndexedDB validation strict (`validateQuestionBank(bank, 1)`) rather than adding a relaxed draft store: valid unsaved sheets auto-save on `+ New Sheet`, while incomplete unsaved sheets keep validation errors visible and offer **Keep Editing** or **Discard & Start New**.
+- Represented the active unsaved sheet as a live temporary option (`{title} (unsaved)`) in the Saved Sheets dropdown, tracked via `draftSourceId === null` separately from `syncedPropBankId` so React re-renders never clobber the draft back to the previously selected saved bank.
+- Reused the same dirty-sheet modal guard for both `+ New Sheet` and switching sheets via the Saved Sheets dropdown.
+- Kept the reset silent on clean/discarded resets, showing `"Previous sheet saved."` only when a previous sheet was actually saved.

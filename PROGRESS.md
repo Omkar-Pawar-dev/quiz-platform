@@ -199,3 +199,14 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Added `actions: write` permission.
   - Restricted `Upload Pages artifact`, `deploy-pages`, `deploy-render`, and `smoke-test` to `refs/heads/master` / `refs/heads/main`.
   - After `promote-to-master` pushes clean production files to `master`, it dispatches `ci-cd.yml` on `ref: "master"` via the GitHub Actions REST API so the deployment runs from `master` without weakening environment protection rules.
+
+### Fix: `+ New Sheet` Button & Dirty-Sheet Switch Guard (`fix/new-sheet-flow`)
+- **Cause:** Render-time sync (`if (activeBank && activeBank.id !== draftSourceId)`) in `client/src/ui/host/QuestionEditor.tsx` immediately overwrote newly created drafts back to the previously selected saved bank whenever `+ New Sheet` ran without changing `selectedBankId`.
+- **Fix (`client/src/ui/host/QuestionEditor.tsx`):**
+  - Tracked external prop changes via `syncedPropBankId` separately from `draftSourceId` (`null` for temporary unsaved drafts).
+  - Added `isDefaultEmptyBank()` and `serializeBankContent()` dirty/empty detection.
+  - Added a live temporary `<option value={draft.id}>{draft.title || "New Quiz Sheet"} (unsaved)</option>` entry in the Saved Sheets dropdown while editing an unsaved sheet, and hid `Delete Sheet` when no saved bank is active.
+  - `+ New Sheet` behavior: unsaved & empty does nothing; unsaved & valid auto-saves and resets with `"Previous sheet saved."`; unsaved & invalid shows validation errors + `"Discard & Start New"` modal; saved & clean resets silently to a fresh temporary sheet; saved & dirty prompts `"Update & Start New"` / `"Revert & Start New"` / `"Cancel"`.
+  - Saved Sheets dropdown switching reuses the same guard (`"Save & Switch"` / `"Discard & Switch"` / `"Cancel"` for unsaved drafts; `"Update & Switch"` / `"Revert & Switch"` / `"Cancel"` for dirty saved sheets).
+- **Tests (`client/src/ui/host/editors.test.tsx`):** Added 5 UI tests covering clean reset + untouched no-op, valid auto-save, invalid unsaved discard modal, dirty saved revert/update modal, and dropdown switch guard.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 53 tests); `npm run build` passed.

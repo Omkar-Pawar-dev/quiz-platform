@@ -119,6 +119,50 @@ export function createEmptyBank(): QuestionBank {
   };
 }
 
+function cloneBank(bank: QuestionBank): QuestionBank {
+  return JSON.parse(JSON.stringify(bank)) as QuestionBank;
+}
+
+function serializeBankContent(bank: QuestionBank): string {
+  return JSON.stringify({
+    title: bank.title,
+    questions: bank.questions,
+  });
+}
+
+function isDefaultEmptyBank(bank: QuestionBank): boolean {
+  if (bank.title !== "New Quiz Sheet" || bank.questions.length !== 1) {
+    return false;
+  }
+  const q = bank.questions[0];
+  if (!q || q.type !== "MULTIPLE_CHOICE") {
+    return false;
+  }
+  if (q.prompt !== "" || q.image || q.imageAlt || q.explanation) {
+    return false;
+  }
+  if (q.options.length !== 2) {
+    return false;
+  }
+  const [opt1, opt2] = q.options;
+  return Boolean(
+    opt1 &&
+      opt2 &&
+      opt1.text === "" &&
+      opt2.text === "" &&
+      q.correctOptionId === opt1.id
+  );
+}
+
+type PendingSheetAction =
+  | { kind: "new-sheet" }
+  | { kind: "switch-bank"; targetBankId: string };
+
+interface PendingPromptState {
+  action: PendingSheetAction;
+  mode: "unsaved-invalid" | "unsaved-switch" | "saved-dirty";
+}
+
 function downloadTextFile(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -140,31 +184,148 @@ export function QuestionEditor({
 }: QuestionEditorProps) {
   const activeBank = banks.find((b) => b.id === selectedBankId) ?? banks[0] ?? null;
   const [draft, setDraft] = useState<QuestionBank>(() =>
-    activeBank ? (JSON.parse(JSON.stringify(activeBank)) as QuestionBank) : createEmptyBank()
+    activeBank ? cloneBank(activeBank) : createEmptyBank()
   );
   const [draftSourceId, setDraftSourceId] = useState<string | null>(activeBank?.id ?? null);
+  const [syncedPropBankId, setSyncedPropBankId] = useState<string | null>(activeBank?.id ?? null);
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<PendingPromptState | null>(null);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvTitle, setCsvTitle] = useState("Imported CSV Quiz");
   const [csvResult, setCsvResult] = useState<CsvParseResult | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
 
-  if (activeBank && activeBank.id !== draftSourceId) {
-    setDraft(JSON.parse(JSON.stringify(activeBank)) as QuestionBank);
+  if (activeBank && activeBank.id !== syncedPropBankId) {
+    setDraft(cloneBank(activeBank));
     setDraftSourceId(activeBank.id);
+    setSyncedPropBankId(activeBank.id);
     setErrors([]);
     setNotice(null);
+    setPendingPrompt(null);
   }
+
+  const sourceBank = draftSourceId ? banks.find((b) => b.id === draftSourceId) ?? null : null;
+  const isUnsavedDraft = sourceBank === null;
+  const isSavedDirty =
+    sourceBank !== null && serializeBankContent(draft) !== serializeBankContent(sourceBank);
 
   const templateHref = `${import.meta.env.BASE_URL || "/"}question-bank.template.csv`;
 
-  const handleCreateNewBank = () => {
-    const fresh = createEmptyBank();
-    setDraft(fresh);
-    setDraftSourceId(fresh.id);
+  const executeSheetAction = (
+    action: PendingSheetAction,
+    nextNotice: string | null = null,
+    bankList: QuestionBank[] = banks
+  ) => {
+    if (action.kind === "new-sheet") {
+      const fresh = createEmptyBank();
+      setDraft(fresh);
+      setDraftSourceId(null);
+      setErrors([]);
+      setNotice(nextNotice);
+      return;
+    }
+    const found = bankList.find((b) => b.id === action.targetBankId);
+    if (!found) return;
+    onSelectBank(found.id);
+    setSyncedPropBankId(found.id);
+    setDraft(cloneBank(found));
+    setDraftSourceId(found.id);
     setErrors([]);
-    setNotice("Editing a new unsaved question sheet. Save when ready.");
+    setNotice(nextNotice);
+  };
+
+  const handleCreateNewBank = async () => {
+    if (isUnsavedDraft && isDefaultEmptyBank(draft)) {
+      return;
+    }
+    if (isUnsavedDraft) {
+      const candidate: QuestionBank = {
+        ...draft,
+        updatedAtMs: Date.now(),
+      };
+      const res = validateQuestionBank(candidate, 1);
+      if (!res.valid) {
+        setErrors(res.errors);
+        setNotice(null);
+        setPendingPrompt({ action: { kind: "new-sheet" }, mode: "unsaved-invalid" });
+        return;
+      }
+      await db.saveQuestionBank(res.bank);
+      const next = await db.listQuestionBanks();
+      setSyncedPropBankId(res.bank.id);
+      onBanksChanged(next, res.bank.id);
+      executeSheetAction({ kind: "new-sheet" }, "Previous sheet saved.", next);
+      return;
+    }
+    if (isSavedDirty) {
+      setPendingPrompt({ action: { kind: "new-sheet" }, mode: "saved-dirty" });
+      return;
+    }
+    executeSheetAction({ kind: "new-sheet" }, null);
+  };
+
+  const handleSelectBankChange = (targetValue: string) => {
+    const currentValue = isUnsavedDraft ? draft.id : (draftSourceId ?? "");
+    if (targetValue === currentValue) {
+      return;
+    }
+    const action: PendingSheetAction = { kind: "switch-bank", targetBankId: targetValue };
+    if (isUnsavedDraft && isDefaultEmptyBank(draft)) {
+      executeSheetAction(action, null);
+      return;
+    }
+    if (isUnsavedDraft) {
+      setPendingPrompt({ action, mode: "unsaved-switch" });
+      return;
+    }
+    if (isSavedDirty) {
+      setPendingPrompt({ action, mode: "saved-dirty" });
+      return;
+    }
+    executeSheetAction(action, null);
+  };
+
+  const handlePromptSaveAndContinue = async () => {
+    if (!pendingPrompt) return;
+    const { action } = pendingPrompt;
+    setErrors([]);
+    setNotice(null);
+    const candidate: QuestionBank = {
+      ...draft,
+      updatedAtMs: Date.now(),
+    };
+    const res = validateQuestionBank(candidate, 1);
+    if (!res.valid) {
+      setPendingPrompt(null);
+      setErrors(res.errors);
+      return;
+    }
+    await db.saveQuestionBank(res.bank);
+    const next = await db.listQuestionBanks();
+    setPendingPrompt(null);
+    if (action.kind === "new-sheet") {
+      setSyncedPropBankId(res.bank.id);
+      onBanksChanged(next, res.bank.id);
+      executeSheetAction(action, "Previous sheet saved.", next);
+      return;
+    }
+    const found = next.find((b) => b.id === action.targetBankId);
+    onBanksChanged(next, found?.id ?? res.bank.id);
+    if (found) {
+      setSyncedPropBankId(found.id);
+      setDraft(cloneBank(found));
+      setDraftSourceId(found.id);
+      setErrors([]);
+      setNotice("Previous sheet saved.");
+    }
+  };
+
+  const handlePromptDiscardAndContinue = () => {
+    if (!pendingPrompt) return;
+    const { action } = pendingPrompt;
+    setPendingPrompt(null);
+    executeSheetAction(action, null);
   };
 
   const handleSave = async () => {
@@ -183,22 +344,25 @@ export function QuestionEditor({
     const next = await db.listQuestionBanks();
     setDraft(res.bank);
     setDraftSourceId(res.bank.id);
+    setSyncedPropBankId(res.bank.id);
     onBanksChanged(next, res.bank.id);
     setNotice("Question sheet saved to this browser (IndexedDB).");
   };
 
   const handleDeleteBank = async () => {
-    if (!activeBank) return;
-    await db.deleteQuestionBank(activeBank.id);
+    if (!sourceBank) return;
+    await db.deleteQuestionBank(sourceBank.id);
     const next = await db.listQuestionBanks();
     onBanksChanged(next, next[0]?.id);
     if (next[0]) {
-      setDraft(JSON.parse(JSON.stringify(next[0])) as QuestionBank);
+      setDraft(cloneBank(next[0]));
       setDraftSourceId(next[0].id);
+      setSyncedPropBankId(next[0].id);
     } else {
       const fresh = createEmptyBank();
       setDraft(fresh);
-      setDraftSourceId(fresh.id);
+      setDraftSourceId(null);
+      setSyncedPropBankId(null);
     }
     setNotice("Deleted question sheet.");
   };
@@ -276,6 +440,7 @@ export function QuestionEditor({
       const next = await db.listQuestionBanks();
       setDraft(imported.bank);
       setDraftSourceId(imported.bank.id);
+      setSyncedPropBankId(imported.bank.id);
       onBanksChanged(next, imported.bank.id);
       setErrors([]);
       setNotice(`Imported "${imported.bank.title}" with fresh option/item IDs.`);
@@ -328,6 +493,7 @@ export function QuestionEditor({
     const next = await db.listQuestionBanks();
     setDraft(check.bank);
     setDraftSourceId(check.bank.id);
+    setSyncedPropBankId(check.bank.id);
     onBanksChanged(next, check.bank.id);
     setCsvModalOpen(false);
     setCsvResult(null);
@@ -345,7 +511,11 @@ export function QuestionEditor({
           </p>
         </div>
         <div className="row">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleCreateNewBank}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void handleCreateNewBank()}
+          >
             + New Sheet
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
@@ -386,17 +556,14 @@ export function QuestionEditor({
           <label htmlFor="saved-bank-select">Saved Sheets</label>
           <select
             id="saved-bank-select"
-            value={activeBank?.id ?? ""}
-            onChange={(e) => {
-              onSelectBank(e.target.value);
-              const found = banks.find((b) => b.id === e.target.value);
-              if (found) {
-                setDraft(JSON.parse(JSON.stringify(found)) as QuestionBank);
-                setDraftSourceId(found.id);
-              }
-            }}
+            value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+            onChange={(e) => handleSelectBankChange(e.target.value)}
           >
-            {banks.length === 0 && <option value="">(Unsaved Sheet)</option>}
+            {isUnsavedDraft && (
+              <option value={draft.id}>
+                {draft.title.trim() || "New Quiz Sheet"} (unsaved)
+              </option>
+            )}
             {banks.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.title} ({b.questions.length} Qs)
@@ -774,7 +941,7 @@ export function QuestionEditor({
           + Add Question
         </button>
         <div className="row">
-          {activeBank && (
+          {sourceBank && (
             <button type="button" className="btn btn-danger" onClick={handleDeleteBank}>
               Delete Sheet
             </button>
@@ -784,6 +951,113 @@ export function QuestionEditor({
           </button>
         </div>
       </div>
+
+      {pendingPrompt && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Unsaved Sheet Changes"
+        >
+          <div className="modal-panel">
+            {pendingPrompt.mode === "unsaved-invalid" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Sheet is incomplete</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  Your current unsaved sheet has changes that cannot be saved yet. Keep editing to
+                  fix the validation errors, or discard it and start a new sheet.
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Keep Editing
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    Discard &amp; Start New
+                  </button>
+                </div>
+              </>
+            )}
+
+            {pendingPrompt.mode === "unsaved-switch" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Save unsaved sheet?</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  You have unsaved changes on &ldquo;{draft.title.trim() || "New Quiz Sheet"}
+                  &rdquo;. Save it before switching, or discard it.
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    Discard &amp; Switch
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handlePromptSaveAndContinue()}
+                  >
+                    Save &amp; Switch
+                  </button>
+                </div>
+              </>
+            )}
+
+            {pendingPrompt.mode === "saved-dirty" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Update existing sheet?</h3>
+                <p style={{ color: "var(--text-muted)" }}>
+                  You have unsaved changes to &ldquo;{sourceBank?.title ?? draft.title}&rdquo;. Do
+                  you want to update the existing sheet or revert your changes?
+                </p>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={handlePromptDiscardAndContinue}
+                  >
+                    {pendingPrompt.action.kind === "new-sheet"
+                      ? "Revert & Start New"
+                      : "Revert & Switch"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void handlePromptSaveAndContinue()}
+                  >
+                    {pendingPrompt.action.kind === "new-sheet"
+                      ? "Update & Start New"
+                      : "Update & Switch"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {csvModalOpen && (
         <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Import Question CSV">
