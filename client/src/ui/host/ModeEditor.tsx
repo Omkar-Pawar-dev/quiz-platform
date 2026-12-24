@@ -679,19 +679,24 @@ export function ModeEditor({
       </div>
 
       <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
-        <label className="row" style={{ gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={Boolean(classicOpts.allowEarlyEnd)}
-            onChange={(e) =>
-              setDraft({
-                ...draft,
-                options: { ...classicOpts, allowEarlyEnd: e.target.checked },
-              })
-            }
-          />
-          End round early once all connected eligible players answer
-        </label>
+        <div className="card-subtle" style={{ display: "grid", gap: 6 }}>
+          <label className="row" style={{ gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(classicOpts.allowEarlyEnd)}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  options: { ...classicOpts, allowEarlyEnd: e.target.checked },
+                })
+              }
+            />
+            End round early once all connected eligible players answer
+          </label>
+          <span className="field-hint">
+            Skips remaining question time as soon as every connected player has submitted an answer.
+          </span>
+        </div>
 
         <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
           <label className="row" style={{ gap: 8 }}>
