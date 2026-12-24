@@ -35,7 +35,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Step 1 of 3 | Host Studio nav (**Live Stage** \| **Question Editor** \| **History**), `HistoryView`, bulk JSON/CSV export (`feat/studio-nav-and-history`) | passed & promoted to `master` (`bf3e325`) | `df77c50` |
 | README Sync | Synced visitor `README.md` edits from `origin/master` into local `dev` | local only (not yet pushed to `origin/dev`) | `4e52e19` |
 | Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & merged locally (not yet pushed to `origin/dev`) | `aaf6334` |
-| Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | passed & merged locally (not yet pushed to `origin/dev`) | `568ddba` |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
