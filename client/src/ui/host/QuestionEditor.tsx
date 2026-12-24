@@ -536,35 +536,36 @@ export function QuestionEditor({
 
       {notice && <div className="banner-info">{notice}</div>}
 
-      <section id="qe-sheet-manager" className="card-subtle" style={{ marginBottom: 16 }}>
-        <div className="row-between" style={{ marginBottom: 12, gap: 10 }}>
+      <section id="qe-sheet-manager" className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 10, gap: 8 }}>
           <strong>Sheet Manager</strong>
-          <div className="row" style={{ gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void handleCreateNewBank()}
-            >
-              + New Sheet
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
-              Import CSV
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-              Export CSV
-            </button>
-            <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-              Import JSON
-              <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
-            </label>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
-              Export JSON
-            </button>
-          </div>
         </div>
 
-        <div className="row" style={{ marginBottom: 10 }}>
-          <div className="field" style={{ flex: "1 1 220px", marginBottom: 0 }}>
+        <div className="sheet-actions-grid">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void handleCreateNewBank()}
+          >
+            + New Sheet
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
+            Import CSV
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
+            Export CSV
+          </button>
+          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+            Import JSON
+            <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
+          </label>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
+            Export JSON
+          </button>
+        </div>
+
+        <div className="two-col-fields" style={{ marginBottom: 10 }}>
+          <div className="field">
             <label htmlFor="saved-bank-select">Saved Sheets</label>
             <select
               id="saved-bank-select"
@@ -583,7 +584,7 @@ export function QuestionEditor({
               ))}
             </select>
           </div>
-          <div className="field" style={{ flex: "2 1 280px", marginBottom: 0 }}>
+          <div className="field">
             <label htmlFor="bank-title-input">Sheet Title</label>
             <input
               id="bank-title-input"
@@ -604,7 +605,7 @@ export function QuestionEditor({
         <div key={q.id} id={`qe-question-${q.id}`} className="question-card">
           <div className="question-card-header">
             <span className="question-badge">Question {idx + 1}</span>
-            <div className="row">
+            <div className="question-header-controls">
               <select
                 aria-label={`Question ${idx + 1} type`}
                 value={q.type}
@@ -620,7 +621,9 @@ export function QuestionEditor({
               {draft.questions.length > 1 && (
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
+                  className="btn btn-danger btn-sm btn-icon-remove"
+                  aria-label={`Remove question ${idx + 1}`}
+                  title={`Remove question ${idx + 1}`}
                   onClick={() =>
                     setDraft({
                       ...draft,
@@ -628,7 +631,7 @@ export function QuestionEditor({
                     })
                   }
                 >
-                  Remove
+                  ×
                 </button>
               )}
             </div>
@@ -645,9 +648,9 @@ export function QuestionEditor({
             />
           </div>
 
-          <div className="row" style={{ marginBottom: 10, alignItems: "flex-end" }}>
-            <div className="field" style={{ flex: "2 1 240px", marginBottom: 0 }}>
-              <label>Image URL (https:// only{q.type === "IMAGE_BASED" ? ", required" : ", optional"})</label>
+          <div className="image-fields-row">
+            <div className="field">
+              <label>Image URL (https://{q.type === "IMAGE_BASED" ? ", req." : ", opt."})</label>
               <input
                 type="url"
                 value={q.image && "url" in q.image ? q.image.url ?? "" : ""}
@@ -672,49 +675,56 @@ export function QuestionEditor({
                 }}
               />
             </div>
-            <div className="field" style={{ flex: "1 1 160px", marginBottom: 0 }}>
-              <label>Or Upload Image (JPEG/PNG/WebP)</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleImageUpload(idx, e)} />
+            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
+                Upload Image
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => handleImageUpload(idx, e)}
+                  hidden
+                />
+              </label>
+              {q.image && q.type !== "IMAGE_BASED" && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    const next = { ...q };
+                    delete next.image;
+                    updateQuestion(idx, next);
+                  }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
-            {q.image && "assetId" in q.image && (
-              <span className="pill ok" style={{ marginBottom: 6 }}>
-                Uploaded image attached
-              </span>
-            )}
-            {q.image && q.type !== "IMAGE_BASED" && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  const next = { ...q };
-                  delete next.image;
-                  updateQuestion(idx, next);
-                }}
-              >
-                Clear Image
-              </button>
-            )}
-          </div>
-
-          <div className="row" style={{ marginBottom: 10 }}>
-            <div className="field" style={{ flex: "1 1 200px", marginBottom: 0 }}>
+            <div className="field">
               <label>Image Alt Text</label>
               <input
                 type="text"
                 value={q.imageAlt ?? ""}
                 maxLength={300}
+                placeholder="Optional description..."
                 onChange={(e) => updateQuestion(idx, { ...q, imageAlt: e.target.value || undefined })}
               />
             </div>
-            <div className="field" style={{ flex: "2 1 260px", marginBottom: 0 }}>
-              <label>Explanation (shown on reveal)</label>
-              <input
-                type="text"
-                value={q.explanation ?? ""}
-                maxLength={2000}
-                onChange={(e) => updateQuestion(idx, { ...q, explanation: e.target.value || undefined })}
-              />
+          </div>
+          {q.image && "assetId" in q.image && (
+            <div style={{ marginBottom: 8 }}>
+              <span className="pill ok">Uploaded image attached</span>
             </div>
+          )}
+
+          <div className="field">
+            <label>Explanation (shown on reveal)</label>
+            <input
+              type="text"
+              value={q.explanation ?? ""}
+              maxLength={2000}
+              placeholder="Optional explanation..."
+              onChange={(e) => updateQuestion(idx, { ...q, explanation: e.target.value || undefined })}
+            />
           </div>
 
           {(q.type === "MULTIPLE_CHOICE" || q.type === "IMAGE_BASED") && (
@@ -777,8 +787,8 @@ export function QuestionEditor({
           )}
 
           {q.type === "TRUE_FALSE" && (
-            <div className="row">
-              <div className="field" style={{ flex: 1 }}>
+            <div className="three-col-fields">
+              <div className="field">
                 <label>True Label</label>
                 <input
                   type="text"
@@ -786,7 +796,7 @@ export function QuestionEditor({
                   onChange={(e) => updateQuestion(idx, { ...q, trueLabel: e.target.value })}
                 />
               </div>
-              <div className="field" style={{ flex: 1 }}>
+              <div className="field">
                 <label>False Label</label>
                 <input
                   type="text"
@@ -794,7 +804,7 @@ export function QuestionEditor({
                   onChange={(e) => updateQuestion(idx, { ...q, falseLabel: e.target.value })}
                 />
               </div>
-              <div className="field" style={{ flex: 1 }}>
+              <div className="field">
                 <label>Correct Answer</label>
                 <select
                   value={String(q.correctValue)}
