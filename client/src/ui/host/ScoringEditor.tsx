@@ -4,6 +4,8 @@ import {
   computeFffBonus,
   computeScorePoints,
   createDefaultScoringProfile,
+  findDuplicateGlobalScoringProfile,
+  partitionPresetsByScope,
   resolveQuestionScoring,
   validateScoringProfile,
   type FffConfig,
@@ -93,6 +95,10 @@ export function ScoringEditor({
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<PendingPromptState | null>(null);
+  const [scopePrompt, setScopePrompt] = useState<{
+    mode: "scoped-options" | "duplicate-global";
+    duplicateProfile?: ScoringProfile;
+  } | null>(null);
 
   if (active && active.id !== syncedPropId) {
     setDraft(cloneProfile(active));
@@ -101,7 +107,13 @@ export function ScoringEditor({
     setErrors([]);
     setNotice(null);
     setPendingPrompt(null);
+    setScopePrompt(null);
   }
+
+  const { global: globalProfiles, scoped: scopedProfiles } = partitionPresetsByScope(
+    profiles,
+    activeBank?.id ?? null
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -228,23 +240,126 @@ export function ScoringEditor({
     return { valid: true as const, profile: res.profile, next };
   };
 
+  const executeScopedSave = async (
+    variant: "global" | "scoped-only" | "scoped-and-global"
+  ) => {
+    setErrors([]);
+    setNotice(null);
+    setScopePrompt(null);
+    const now = Date.now();
+    const baseCandidate = normalizeCandidateProfile({ ...draft, updatedAtMs: now });
+
+    if (variant === "global") {
+      const globalCandidate: ScoringProfile = { ...baseCandidate, overrides: {} };
+      delete globalCandidate.scopedBankId;
+      const res = validateScoringProfile(globalCandidate);
+      if (!res.valid) {
+        setErrors(res.errors);
+        return;
+      }
+      await db.saveScoringProfile(res.profile);
+      if (activeBank && overridesDirty) {
+        await db.saveBankScoringOverrides(activeBank.id, bankOverrides);
+        setOverridesDirty(false);
+      }
+      const next = await db.listScoringProfiles();
+      setDraft(cloneProfile(res.profile));
+      setDraftSourceId(res.profile.id);
+      setSyncedPropId(res.profile.id);
+      onProfilesChanged(next, res.profile.id);
+      setNotice("Scoring profile saved as global preset.");
+      return;
+    }
+
+    if (!activeBank) {
+      setErrors(["Select a question sheet before saving sheet-specific overrides."]);
+      return;
+    }
+
+    const scopedCandidate: ScoringProfile = {
+      ...baseCandidate,
+      overrides: {},
+      scopedBankId: activeBank.id,
+    };
+    const scopedRes = validateScoringProfile(scopedCandidate);
+    if (!scopedRes.valid) {
+      setErrors(scopedRes.errors);
+      return;
+    }
+    await db.saveScoringProfile(scopedRes.profile);
+    await db.saveBankScoringOverrides(activeBank.id, bankOverrides);
+    setOverridesDirty(false);
+
+    let extraMsg = "";
+    if (variant === "scoped-and-global") {
+      const globalCopy: ScoringProfile = {
+        ...baseCandidate,
+        id: `scoring_global_${now}`,
+        name: `${baseCandidate.name.trim()} (Global)`,
+        overrides: {},
+        createdAtMs: now,
+        updatedAtMs: now,
+      };
+      delete globalCopy.scopedBankId;
+      const dup = findDuplicateGlobalScoringProfile(globalCopy, profiles);
+      if (dup) {
+        extraMsg = ` Matching global profile "${dup.name}" already exists, so no duplicate global copy was created.`;
+      } else {
+        const gRes = validateScoringProfile(globalCopy);
+        if (gRes.valid) {
+          await db.saveScoringProfile(gRes.profile);
+          extraMsg = ` Also saved global copy "${gRes.profile.name}".`;
+        }
+      }
+    }
+
+    const next = await db.listScoringProfiles();
+    setDraft(cloneProfile(scopedRes.profile));
+    setDraftSourceId(scopedRes.profile.id);
+    setSyncedPropId(scopedRes.profile.id);
+    onProfilesChanged(next, scopedRes.profile.id);
+    setNotice(`Saved scoring profile and overrides for "${activeBank.title}".${extraMsg}`);
+  };
+
   const handleSave = async () => {
     setErrors([]);
     setNotice(null);
-    const res = await persistProfileAndOverrides(draft);
+    setScopePrompt(null);
+
+    const hasBankOverrides = Boolean(activeBank && Object.keys(bankOverrides).length > 0);
+    if (hasBankOverrides && activeBank) {
+      const res = validateScoringProfile(
+        normalizeCandidateProfile({
+          ...draft,
+          scopedBankId: activeBank.id,
+          updatedAtMs: Date.now(),
+        })
+      );
+      if (!res.valid) {
+        setErrors(res.errors);
+        return;
+      }
+      const dup = findDuplicateGlobalScoringProfile(res.profile, profiles);
+      setScopePrompt({
+        mode: "scoped-options",
+        ...(dup ? { duplicateProfile: dup } : {}),
+      });
+      return;
+    }
+
+    const candidate = normalizeCandidateProfile({ ...draft, updatedAtMs: Date.now() });
+    delete candidate.scopedBankId;
+    const res = validateScoringProfile(candidate);
     if (!res.valid) {
       setErrors(res.errors);
       return;
     }
-    setDraft(cloneProfile(res.profile));
-    setDraftSourceId(res.profile.id);
-    setSyncedPropId(res.profile.id);
-    onProfilesChanged(res.next, res.profile.id);
-    setNotice(
-      activeBank && overridesDirty
-        ? "Scoring profile and per-question overrides saved."
-        : "Scoring profile saved (reusable presets never include per-question overrides)."
-    );
+    const dup = findDuplicateGlobalScoringProfile(res.profile, profiles, res.profile.id);
+    if (dup) {
+      setScopePrompt({ mode: "duplicate-global", duplicateProfile: dup });
+      return;
+    }
+    await executeScopedSave("global");
   };
 
   const handleNewProfile = async () => {
@@ -389,11 +504,24 @@ export function ScoringEditor({
                 {draft.name.trim() || "New Profile"} (unsaved)
               </option>
             )}
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            {globalProfiles.length > 0 && (
+              <optgroup label="Global Presets">
+                {globalProfiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {scopedProfiles.length > 0 && (
+              <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                {scopedProfiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           <button
             type="button"
@@ -415,6 +543,91 @@ export function ScoringEditor({
         </div>
       )}
       {notice && <div className="banner-info">{notice}</div>}
+
+      {scopePrompt && (
+        <div
+          className="card-subtle"
+          role="dialog"
+          aria-label="Scoring profile scope options"
+          style={{ marginBottom: 14 }}
+        >
+          {scopePrompt.mode === "scoped-options" ? (
+            <>
+              <strong>Save scoring overrides for "{activeBank?.title}"?</strong>
+              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                This sheet has custom per-question scoring overrides. Save this profile only for this sheet, or also save a global copy without overrides.
+                {scopePrompt.duplicateProfile
+                  ? ` Note: global profile "${scopePrompt.duplicateProfile.name}" already has the same base scoring rules.`
+                  : ""}
+              </p>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void executeScopedSave("scoped-only")}
+                >
+                  Save for This Sheet Only
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void executeScopedSave("scoped-and-global")}
+                >
+                  Save for This Sheet + Global Copy (stripped)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setScopePrompt(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <strong>
+                Similar global profile "{scopePrompt.duplicateProfile?.name}" already exists.
+              </strong>
+              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                You can reuse the existing global profile or save this as a separate profile anyway.
+              </p>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                {scopePrompt.duplicateProfile && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      const target = scopePrompt.duplicateProfile!;
+                      setScopePrompt(null);
+                      executeAction(
+                        { kind: "switch-profile", targetProfileId: target.id },
+                        `Switched to existing global profile "${target.name}".`
+                      );
+                    }}
+                  >
+                    Use "{scopePrompt.duplicateProfile.name}"
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void executeScopedSave("global")}
+                >
+                  Save Anyway
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setScopePrompt(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="card-subtle" style={{ marginBottom: 14 }}>
         <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>

@@ -8,7 +8,9 @@ import {
   type ModeSettings,
   type QuestionBank,
   createDefaultModeSettings,
+  findDuplicateGlobalModeSettings,
   listQuizModes,
+  partitionPresetsByScope,
   validateModeSettings,
 } from "@quiz-platform/shared";
 import type { QuizDb } from "../../storage/quizDb.js";
@@ -101,6 +103,10 @@ export function ModeEditor({
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<PendingPromptState | null>(null);
+  const [scopePrompt, setScopePrompt] = useState<{
+    mode: "scoped-options" | "duplicate-global";
+    duplicatePreset?: ModeSettings<unknown>;
+  } | null>(null);
 
   if (active && active.id !== syncedPropId) {
     setDraft(cloneModeSettings(active));
@@ -109,7 +115,15 @@ export function ModeEditor({
     setErrors([]);
     setNotice(null);
     setPendingPrompt(null);
+    setScopePrompt(null);
   }
+
+  const { global: globalPresets, scoped: scopedPresets } = partitionPresetsByScope(
+    settingsList,
+    activeBank?.id ?? null
+  );
+  const visiblePresets = [...globalPresets, ...scopedPresets];
+  const hasPerQuestionTimeOverrides = Object.keys(draft.perQuestionTimeLimitSec ?? {}).length > 0;
 
   const sourcePreset = draftSourceId
     ? settingsList.find((m) => m.id === draftSourceId) ?? null
@@ -208,19 +222,126 @@ export function ModeEditor({
     applyAction(action, action.kind === "new-preset" ? "Editing new mode preset." : null);
   };
 
+  const executeScopedSave = async (
+    variant: "global" | "scoped-only" | "scoped-and-global"
+  ) => {
+    setErrors([]);
+    setNotice(null);
+    setScopePrompt(null);
+    const now = Date.now();
+    const baseCandidate: ModeSettings<unknown> = {
+      ...draft,
+      updatedAtMs: now,
+    };
+
+    if (variant === "global") {
+      const globalCandidate: ModeSettings<unknown> = {
+        ...baseCandidate,
+        perQuestionTimeLimitSec: {},
+      };
+      delete globalCandidate.scopedBankId;
+      const res = validateModeSettings(globalCandidate);
+      if (!res.valid) {
+        setErrors(res.errors);
+        return;
+      }
+      await db.saveModeSettings(res.settings);
+      const next = await db.listModeSettings();
+      setDraft(cloneModeSettings(res.settings));
+      setDraftSourceId(res.settings.id);
+      setSyncedPropId(res.settings.id);
+      onModeSettingsChanged(next, res.settings.id);
+      setNotice("Saved as global mode preset.");
+      return;
+    }
+
+    if (!activeBank) {
+      setErrors(["Select a question sheet before saving sheet-specific overrides."]);
+      return;
+    }
+
+    const scopedCandidate: ModeSettings<unknown> = {
+      ...baseCandidate,
+      scopedBankId: activeBank.id,
+    };
+    const scopedRes = validateModeSettings(scopedCandidate);
+    if (!scopedRes.valid) {
+      setErrors(scopedRes.errors);
+      return;
+    }
+    await db.saveModeSettings(scopedRes.settings);
+
+    let extraMsg = "";
+    if (variant === "scoped-and-global") {
+      const globalCopyCandidate: ModeSettings<unknown> = {
+        ...baseCandidate,
+        id: `mode_global_${now}`,
+        name: `${baseCandidate.name.trim()} (Global)`,
+        perQuestionTimeLimitSec: {},
+        createdAtMs: now,
+        updatedAtMs: now,
+      };
+      delete globalCopyCandidate.scopedBankId;
+      const dup = findDuplicateGlobalModeSettings(globalCopyCandidate, settingsList);
+      if (dup) {
+        extraMsg = ` Matching global preset "${dup.name}" already exists, so no duplicate global copy was created.`;
+      } else {
+        const globalRes = validateModeSettings(globalCopyCandidate);
+        if (globalRes.valid) {
+          await db.saveModeSettings(globalRes.settings);
+          extraMsg = ` Also saved global copy "${globalRes.settings.name}".`;
+        }
+      }
+    }
+
+    const next = await db.listModeSettings();
+    setDraft(cloneModeSettings(scopedRes.settings));
+    setDraftSourceId(scopedRes.settings.id);
+    setSyncedPropId(scopedRes.settings.id);
+    onModeSettingsChanged(next, scopedRes.settings.id);
+    setNotice(`Saved preset for "${activeBank.title}".${extraMsg}`);
+  };
+
   const handleSave = async () => {
     setErrors([]);
     setNotice(null);
-    const res = await persistCurrentDraft();
-    if (!res.ok) {
+    setScopePrompt(null);
+
+    if (hasPerQuestionTimeOverrides && activeBank) {
+      const res = validateModeSettings({
+        ...draft,
+        scopedBankId: activeBank.id,
+        updatedAtMs: Date.now(),
+      });
+      if (!res.valid) {
+        setErrors(res.errors);
+        return;
+      }
+      const dup = findDuplicateGlobalModeSettings(res.settings, settingsList);
+      setScopePrompt({
+        mode: "scoped-options",
+        ...(dup ? { duplicatePreset: dup } : {}),
+      });
+      return;
+    }
+
+    const candidate: ModeSettings<unknown> = {
+      ...draft,
+      perQuestionTimeLimitSec: {},
+      updatedAtMs: Date.now(),
+    };
+    delete candidate.scopedBankId;
+    const res = validateModeSettings(candidate);
+    if (!res.valid) {
       setErrors(res.errors);
       return;
     }
-    setDraft(cloneModeSettings(res.saved));
-    setDraftSourceId(res.saved.id);
-    setSyncedPropId(res.saved.id);
-    onModeSettingsChanged(res.next, res.saved.id);
-    setNotice("Mode settings saved (question sheet untouched).");
+    const dup = findDuplicateGlobalModeSettings(res.settings, settingsList, res.settings.id);
+    if (dup) {
+      setScopePrompt({ mode: "duplicate-global", duplicatePreset: dup });
+      return;
+    }
+    await executeScopedSave("global");
   };
 
   const handleUpdateAndContinue = async () => {
@@ -286,11 +407,27 @@ export function ModeEditor({
                   {draft.name.trim() || "Untitled Preset"} (unsaved)
                 </option>
               )}
-              {settingsList.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
+              {globalPresets.length > 0 && (
+                <optgroup label="Global Presets">
+                  {globalPresets.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {scopedPresets.length > 0 && (
+                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                  {scopedPresets.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {visiblePresets.length === 0 && !isUnsavedDraft && (
+                <option value="">No presets</option>
+              )}
             </select>
           </div>
           <button
@@ -313,6 +450,91 @@ export function ModeEditor({
         </div>
       )}
       {notice && <div className="banner-info">{notice}</div>}
+
+      {scopePrompt && (
+        <div
+          className="card-subtle"
+          role="dialog"
+          aria-label="Mode preset scope options"
+          style={{ marginBottom: 14 }}
+        >
+          {scopePrompt.mode === "scoped-options" ? (
+            <>
+              <strong>Save per-question time overrides for "{activeBank?.title}"?</strong>
+              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                This preset includes custom time limits for specific questions. Save it only for this sheet, or also save a global copy with per-question overrides stripped.
+                {scopePrompt.duplicatePreset
+                  ? ` Note: global preset "${scopePrompt.duplicatePreset.name}" already has the same base settings.`
+                  : ""}
+              </p>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void executeScopedSave("scoped-only")}
+                >
+                  Save for This Sheet Only
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void executeScopedSave("scoped-and-global")}
+                >
+                  Save for This Sheet + Global Copy (stripped)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setScopePrompt(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <strong>
+                Similar global preset "{scopePrompt.duplicatePreset?.name}" already exists.
+              </strong>
+              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                You can reuse the existing global preset or save this as a separate preset anyway.
+              </p>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                {scopePrompt.duplicatePreset && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      const target = scopePrompt.duplicatePreset!;
+                      setScopePrompt(null);
+                      applyAction(
+                        { kind: "switch-preset", targetPresetId: target.id },
+                        `Switched to existing global preset "${target.name}".`
+                      );
+                    }}
+                  >
+                    Use "{scopePrompt.duplicatePreset.name}"
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void executeScopedSave("global")}
+                >
+                  Save Anyway
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setScopePrompt(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {pendingPrompt && (
         <div className="card-subtle" role="dialog" aria-label="Unsaved mode preset changes" style={{ marginBottom: 14 }}>
