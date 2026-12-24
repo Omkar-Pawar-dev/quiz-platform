@@ -171,6 +171,19 @@ export interface QuestionScoringOverride {
   multiplier?: number;
 }
 
+export type MultiplierMode = "LINEAR" | "INCREASING_LIMIT" | "INCREASING_STEP";
+
+export type FffConfig =
+  | { mode: "TOP_3"; bonusPoints: [number, number, number] }
+  | { mode: "TOP_N_DECAY"; maxBonus: number; topN: number }
+  | { mode: "AUTO"; maxBonus: number };
+
+export interface BankScoringOverridesRecord {
+  bankId: string;
+  overrides: Record<string, QuestionScoringOverride>;
+  updatedAtMs: number;
+}
+
 export interface ScoringProfile {
   id: string;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -180,6 +193,10 @@ export interface ScoringProfile {
   baseWeight: number;
   timeWeight: number;
   fffBonusPoints: [number, number, number];
+  multiplierMode?: MultiplierMode;
+  endMultiplier?: number;
+  multiplierStep?: number;
+  fff?: FffConfig;
   overrides: Record<string, QuestionScoringOverride>;
   createdAtMs: number;
   updatedAtMs: number;
@@ -254,6 +271,7 @@ export interface RoundState {
 export interface RoundInput {
   question: Question;
   questionIndex: number;
+  totalQuestions?: number;
   startedAtMs: number;
   durationMs: number;
   lateGraceMs: number;

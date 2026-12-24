@@ -1,13 +1,17 @@
 import {
   type AllowedImageMimeType,
+  type BankScoringOverridesRecord,
   type HostSessionSnapshot,
   type ImageAssetRecord,
   type ModeSettings,
   type QuestionBank,
+  type QuestionScoringOverride,
   type ScoringProfile,
   type SessionReport,
   type SubmissionRecord,
   hasDangerousKeys,
+  isFiniteNumber,
+  isNonEmptyString,
   isPlainObject,
   validateAnswerPayload,
   validateModeSettings,
@@ -16,7 +20,7 @@ import {
 } from "@quiz-platform/shared";
 
 export const QUIZ_DB_NAME = "quiz-platform-host-db";
-export const QUIZ_DB_VERSION = 1;
+export const QUIZ_DB_VERSION = 2;
 export const MAX_IMAGE_DIMENSION = 1280;
 export const MAX_IMAGE_BYTES = 200 * 1024;
 
@@ -27,6 +31,7 @@ export interface StoredAnswerRecord extends SubmissionRecord {
 const STORES = {
   banks: "banks",
   scoringProfiles: "scoringProfiles",
+  bankScoringOverrides: "bankScoringOverrides",
   modeSettings: "modeSettings",
   assets: "assets",
   snapshots: "snapshots",
@@ -178,6 +183,9 @@ export class QuizDb {
         if (!db.objectStoreNames.contains(STORES.scoringProfiles)) {
           db.createObjectStore(STORES.scoringProfiles, { keyPath: "id" });
         }
+        if (!db.objectStoreNames.contains(STORES.bankScoringOverrides)) {
+          db.createObjectStore(STORES.bankScoringOverrides, { keyPath: "bankId" });
+        }
         if (!db.objectStoreNames.contains(STORES.modeSettings)) {
           db.createObjectStore(STORES.modeSettings, { keyPath: "id" });
         }
@@ -288,6 +296,60 @@ export class QuizDb {
       }
     }
     return valid.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  }
+
+  public async deleteScoringProfile(id: string): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.scoringProfiles, "readwrite");
+    tx.objectStore(STORES.scoringProfiles).delete(id);
+    await txDone(tx);
+  }
+
+  public async saveBankScoringOverrides(
+    bankId: string,
+    overrides: Record<string, QuestionScoringOverride>
+  ): Promise<void> {
+    if (!isNonEmptyString(bankId, 128) || !isPlainObject(overrides) || hasDangerousKeys(overrides)) {
+      throw new Error("Invalid bank scoring overrides.");
+    }
+    const cleaned: Record<string, QuestionScoringOverride> = {};
+    for (const [qId, ov] of Object.entries(overrides)) {
+      if (!isNonEmptyString(qId, 128) || !isPlainObject(ov) || hasDangerousKeys(ov)) continue;
+      const entry: QuestionScoringOverride = {};
+      if (ov.basePoints !== undefined) {
+        if (!isFiniteNumber(ov.basePoints) || ov.basePoints < 100 || ov.basePoints > 10000) {
+          throw new Error(`Override basePoints for ${qId} must be 100..10000.`);
+        }
+        entry.basePoints = ov.basePoints;
+      }
+      if (ov.multiplier !== undefined) {
+        if (!isFiniteNumber(ov.multiplier) || ov.multiplier < 0.5 || ov.multiplier > 10) {
+          throw new Error(`Override multiplier for ${qId} must be 0.5..10.`);
+        }
+        entry.multiplier = ov.multiplier;
+      }
+      if (entry.basePoints !== undefined || entry.multiplier !== undefined) {
+        cleaned[qId] = entry;
+      }
+    }
+    const record: BankScoringOverridesRecord = {
+      bankId,
+      overrides: cleaned,
+      updatedAtMs: Date.now(),
+    };
+    const db = await this.open();
+    const tx = db.transaction(STORES.bankScoringOverrides, "readwrite");
+    tx.objectStore(STORES.bankScoringOverrides).put(record);
+    await txDone(tx);
+  }
+
+  public async getBankScoringOverrides(bankId: string): Promise<BankScoringOverridesRecord | null> {
+    const db = await this.open();
+    const tx = db.transaction(STORES.bankScoringOverrides, "readonly");
+    const raw = await reqToPromise<unknown>(tx.objectStore(STORES.bankScoringOverrides).get(bankId));
+    if (!raw || !isPlainObject(raw) || hasDangerousKeys(raw)) return null;
+    if (typeof raw.bankId !== "string" || !isPlainObject(raw.overrides)) return null;
+    return raw as unknown as BankScoringOverridesRecord;
   }
 
   public async saveModeSettings(settings: ModeSettings<unknown>): Promise<void> {
