@@ -29,14 +29,25 @@ describe("App routing and stages", () => {
     fireEvent.click(screen.getByText("Open Host Studio"));
     await waitFor(() => {
       expect(screen.getByText("Launch a Live Quiz Room")).toBeTruthy();
-      expect(screen.getByText("Questions (0)")).toBeTruthy();
+      expect(screen.getByText("Question Editor (0)")).toBeTruthy();
+      expect(screen.getByText("History")).toBeTruthy();
     });
 
-    // Switch across the three separate editors
-    fireEvent.click(screen.getByText("Points"));
+    // Switch into Question Editor and across its three sub-tabs
+    fireEvent.click(screen.getByText("Question Editor (0)"));
+    expect(screen.getByText("Questions (0)")).toBeTruthy();
+    fireEvent.click(screen.getByText("Scoring"));
     expect(screen.getByText("Points & Scoring Editor")).toBeTruthy();
     fireEvent.click(screen.getByText("Mode & Time"));
     expect(screen.getByText("Mode & Timing Editor")).toBeTruthy();
+
+    // Switch into History tab
+    fireEvent.click(screen.getByText("History"));
+    await waitFor(() => {
+      expect(screen.getByText("Previous Sessions")).toBeTruthy();
+      expect(screen.getByText("Download All (JSON)")).toBeTruthy();
+      expect(screen.getByText("Download All (CSV)")).toBeTruthy();
+    });
 
     // Navigate to Player Join
     fireEvent.click(screen.getByText("Join with Code"));

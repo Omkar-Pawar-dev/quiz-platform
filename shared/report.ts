@@ -262,3 +262,65 @@ export function exportSessionReportToCsv(
   }
   return lines.join("\r\n");
 }
+
+export function exportAllSessionReportsToCsv(reports: SessionReport[]): string {
+  const headers = [
+    "Session ID",
+    "Quiz Title",
+    "Mode",
+    "Finished At",
+    "Rank",
+    "Nickname",
+    "Player ID",
+    "Question #",
+    "Prompt",
+    "Type",
+    "Status",
+    "Player Answer",
+    "Correct Answer",
+    "Correct",
+    "Time (ms)",
+    "Base Points",
+    "Time Points",
+    "Multiplier",
+    "Bonus",
+    "Points Awarded",
+    "Running Total",
+  ];
+  const lines: string[] = [headers.map((h) => escapeCsvCell(h)).join(",")];
+  for (const report of reports) {
+    const finishedAt = new Date(report.finishedAtMs).toISOString();
+    for (const contestant of report.contestants) {
+      contestant.rows.forEach((row, idx) => {
+        lines.push(
+          [
+            report.sessionId,
+            report.bankTitle,
+            report.modeId,
+            finishedAt,
+            contestant.rank,
+            contestant.nickname,
+            contestant.playerId,
+            idx + 1,
+            row.prompt,
+            row.type,
+            row.status,
+            row.playerAnswerDisplay,
+            row.correctAnswerDisplay,
+            row.correct,
+            row.elapsedMs,
+            row.basePoints,
+            row.timePoints,
+            row.multiplier,
+            row.bonus,
+            row.pointsAwarded,
+            row.runningTotal,
+          ]
+            .map((cell) => escapeCsvCell(cell))
+            .join(",")
+        );
+      });
+    }
+  }
+  return lines.join("\r\n");
+}

@@ -8,6 +8,7 @@ import {
   normalizeRoomCode,
 } from "@quiz-platform/shared";
 import { QuizDb } from "./storage/quizDb.js";
+import { HistoryView } from "./ui/host/HistoryView.js";
 import { HostStage } from "./ui/host/HostStage.js";
 import { ModeEditor } from "./ui/host/ModeEditor.js";
 import { QuestionEditor } from "./ui/host/QuestionEditor.js";
@@ -15,7 +16,8 @@ import { ScoringEditor } from "./ui/host/ScoringEditor.js";
 import { PlayerStage } from "./ui/player/PlayerStage.js";
 
 type RouteView = "landing" | "host" | "player";
-type HostTab = "stage" | "questions" | "scoring" | "mode";
+type HostTab = "stage" | "editor" | "history";
+type EditorSubTab = "questions" | "scoring" | "mode";
 
 function parseInitialRoute(): {
   view: RouteView;
@@ -52,6 +54,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
 
   const [view, setView] = useState<RouteView>(initial.view);
   const [hostTab, setHostTab] = useState<HostTab>("stage");
+  const [editorSubTab, setEditorSubTab] = useState<EditorSubTab>("questions");
   const [roomCode, setRoomCode] = useState<string>(initial.roomCode);
   const [landingCodeInput, setLandingCodeInput] = useState("");
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -213,29 +216,20 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
               <button
                 type="button"
                 role="tab"
-                aria-selected={hostTab === "questions"}
-                className={`tab-btn ${hostTab === "questions" ? "active" : ""}`}
-                onClick={() => setHostTab("questions")}
+                aria-selected={hostTab === "editor"}
+                className={`tab-btn ${hostTab === "editor" ? "active" : ""}`}
+                onClick={() => setHostTab("editor")}
               >
-                Questions ({banks.length})
+                Question Editor ({banks.length})
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={hostTab === "scoring"}
-                className={`tab-btn ${hostTab === "scoring" ? "active" : ""}`}
-                onClick={() => setHostTab("scoring")}
+                aria-selected={hostTab === "history"}
+                className={`tab-btn ${hostTab === "history" ? "active" : ""}`}
+                onClick={() => setHostTab("history")}
               >
-                Points
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hostTab === "mode"}
-                className={`tab-btn ${hostTab === "mode" ? "active" : ""}`}
-                onClick={() => setHostTab("mode")}
-              >
-                Mode & Time
+                History
               </button>
             </div>
 
@@ -253,49 +247,91 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 onSelectMode={setSelectedModeId}
                 initialForceRelay={initial.forceRelay}
                 forceRelay={forceRelay}
+                onOpenHistory={() => setHostTab("history")}
               />
             )}
 
-            {hostTab === "questions" && (
-              <QuestionEditor
-                db={db}
-                banks={banks}
-                selectedBankId={selectedBankId}
-                onSelectBank={setSelectedBankId}
-                onBanksChanged={(next, selectId) => {
-                  setBanks(next);
-                  if (selectId) setSelectedBankId(selectId);
-                }}
-              />
+            {hostTab === "editor" && (
+              <div>
+                <div
+                  className="tabs no-print"
+                  role="tablist"
+                  aria-label="Question Editor Sections"
+                  style={{ marginBottom: 14 }}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorSubTab === "questions"}
+                    className={`tab-btn ${editorSubTab === "questions" ? "active" : ""}`}
+                    onClick={() => setEditorSubTab("questions")}
+                  >
+                    Questions ({banks.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorSubTab === "scoring"}
+                    className={`tab-btn ${editorSubTab === "scoring" ? "active" : ""}`}
+                    onClick={() => setEditorSubTab("scoring")}
+                  >
+                    Scoring
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorSubTab === "mode"}
+                    className={`tab-btn ${editorSubTab === "mode" ? "active" : ""}`}
+                    onClick={() => setEditorSubTab("mode")}
+                  >
+                    Mode &amp; Time
+                  </button>
+                </div>
+
+                {editorSubTab === "questions" && (
+                  <QuestionEditor
+                    db={db}
+                    banks={banks}
+                    selectedBankId={selectedBankId}
+                    onSelectBank={setSelectedBankId}
+                    onBanksChanged={(next, selectId) => {
+                      setBanks(next);
+                      if (selectId) setSelectedBankId(selectId);
+                    }}
+                  />
+                )}
+
+                {editorSubTab === "scoring" && (
+                  <ScoringEditor
+                    db={db}
+                    profiles={profiles}
+                    selectedProfileId={selectedProfileId}
+                    activeBank={activeBank}
+                    onSelectProfile={setSelectedProfileId}
+                    onProfilesChanged={(next, selectId) => {
+                      setProfiles(next);
+                      if (selectId) setSelectedProfileId(selectId);
+                    }}
+                  />
+                )}
+
+                {editorSubTab === "mode" && (
+                  <ModeEditor
+                    db={db}
+                    settingsList={modeSettingsList}
+                    selectedModeSettingsId={selectedModeId}
+                    activeBank={activeBank}
+                    onSelectModeSettings={setSelectedModeId}
+                    onModeSettingsChanged={(next, selectId) => {
+                      setModeSettingsList(next);
+                      if (selectId) setSelectedModeId(selectId);
+                    }}
+                  />
+                )}
+              </div>
             )}
 
-            {hostTab === "scoring" && (
-              <ScoringEditor
-                db={db}
-                profiles={profiles}
-                selectedProfileId={selectedProfileId}
-                activeBank={activeBank}
-                onSelectProfile={setSelectedProfileId}
-                onProfilesChanged={(next, selectId) => {
-                  setProfiles(next);
-                  if (selectId) setSelectedProfileId(selectId);
-                }}
-              />
-            )}
-
-            {hostTab === "mode" && (
-              <ModeEditor
-                db={db}
-                settingsList={modeSettingsList}
-                selectedModeSettingsId={selectedModeId}
-                activeBank={activeBank}
-                onSelectModeSettings={setSelectedModeId}
-                onModeSettingsChanged={(next, selectId) => {
-                  setModeSettingsList(next);
-                  if (selectId) setSelectedModeId(selectId);
-                }}
-              />
-            )}
+            {hostTab === "history" && <HistoryView db={db} />}
           </div>
         )}
 

@@ -226,3 +226,16 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Added Quick Presets, single **Speed Bonus Share** slider (`0–100%`) with plain-English help text + live score preview (Instant / Halfway / Last Second), **Question Multiplier** mode selector (with automatic custom per-question override indicator), and all 3 **Fastest Finger First** modes with live preview.
 - **Tests:** Added unit/UI tests in `shared/scoring.test.ts`, `client/src/App.test.tsx`, and `client/src/ui/host/editors.test.tsx`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 56 tests); `npm run build` passed.
+
+### Studio Navigation & History Tab (`feat/studio-nav-and-history`, Step 1 of 3)
+- Restructured Host Studio top-level tabs in `client/src/App.tsx`: **Live Stage** | **Question Editor** | **History**, with sub-tabs under **Question Editor** (**Questions** | **Scoring** | **Mode & Time**).
+- Created `client/src/ui/host/HistoryView.tsx` listing saved local session reports with **View Report**, **Download All (JSON)**, and **Download All (CSV)**.
+- Added `exportAllSessionReportsToCsv()` in `shared/report.ts` (formula-injection safe via `escapeCsvCell`).
+- Removed the past reports table from `HostStage.tsx` launch screen and replaced it with a subtle link to **History**.
+- Updated `client/src/App.test.tsx` to cover the new tab hierarchy and History view.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 56 tests); `npm run build` passed.
+
+## Future Evolution Agenda (Not Yet Implemented)
+- Move the quiz mode selector onto the **Live Stage** launch screen.
+- **Race to Finish** mode: self-paced next question immediately after answering, live rankings only on host, single total-quiz timer instead of per-question timers.
+- **Team Mode**: students create/join teams after joining the host; host configures max team size and whether solo players are allowed.
