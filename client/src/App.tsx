@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ModeSettings,
   type QuestionBank,
@@ -59,7 +59,35 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
   const [landingCodeInput, setLandingCodeInput] = useState("");
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
+  const networkMenuRef = useRef<HTMLSpanElement | null>(null);
   const [forceRelay, setForceRelay] = useState(initial.forceRelay);
+
+  useEffect(() => {
+    if (!networkMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (networkMenuRef.current && !networkMenuRef.current.contains(e.target as Node)) {
+        setNetworkMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNetworkMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [networkMenuOpen]);
+
+  useEffect(() => {
+    if (!privacyOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPrivacyOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [privacyOpen]);
 
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [profiles, setProfiles] = useState<ScoringProfile[]>([]);
@@ -139,7 +167,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
           <span className="brand-badge">LIVE</span>
           <span>Quiz Platform</span>
         </button>
-        <div className="row">
+        <div className="header-actions">
           {view !== "host" && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={goHost}>
               Host a Quiz
@@ -249,7 +277,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 className={`tab-btn ${hostTab === "editor" ? "active" : ""}`}
                 onClick={() => setHostTab("editor")}
               >
-                Question Editor ({banks.length})
+                Question Editor
               </button>
               <button
                 type="button"
@@ -277,6 +305,10 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 initialForceRelay={initial.forceRelay}
                 forceRelay={forceRelay}
                 onOpenHistory={() => setHostTab("history")}
+                onOpenEditor={() => {
+                  setHostTab("editor");
+                  setEditorSubTab("questions");
+                }}
               />
             )}
 
@@ -379,7 +411,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
         <button type="button" onClick={() => setPrivacyOpen(true)}>
           Privacy Notice
         </button>{" "}
-        <span className="network-menu-wrap">
+        <span ref={networkMenuRef} className="network-menu-wrap">
           <button
             type="button"
             aria-expanded={networkMenuOpen}
@@ -407,7 +439,15 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
       </footer>
 
       {privacyOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Privacy Notice">
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Privacy Notice"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPrivacyOpen(false);
+          }}
+        >
           <div className="modal-panel">
             <div className="row-between" style={{ marginBottom: 10 }}>
               <h3 style={{ margin: 0 }}>Privacy Notice</h3>

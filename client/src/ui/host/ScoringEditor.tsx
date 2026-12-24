@@ -16,6 +16,7 @@ import {
   type ScoringProfile,
 } from "@quiz-platform/shared";
 import type { QuizDb } from "../../storage/quizDb.js";
+import { EditorLayout, type EditorSidebarSection } from "./EditorSidebar.js";
 
 export interface ScoringEditorProps {
   db: QuizDb;
@@ -482,7 +483,19 @@ export function ScoringEditor({
     setOverridesDirty(true);
   };
 
+  const sidebarSections: EditorSidebarSection[] = [
+    { id: "se-profile-manager", label: "Profile & Presets" },
+    { id: "se-base-speed", label: "Base Points & Speed" },
+    { id: "se-multiplier", label: "Question Multiplier" },
+    { id: "se-fff", label: "Fastest Finger First" },
+    ...(activeBank && activeBank.questions.length > 0
+      ? [{ id: "se-per-question", label: "Per-Question Overrides", badge: String(activeBank.questions.length) }]
+      : []),
+    { id: "se-actions", label: "Save Profile" },
+  ];
+
   return (
+    <EditorLayout title="Scoring" sections={sidebarSections}>
     <div className="card">
       <div className="editor-header">
         <div>
@@ -491,45 +504,6 @@ export function ScoringEditor({
             Choose a preset or create your own reusable scoring profile. Per-question tweaks are
             saved separately for each question sheet.
           </p>
-        </div>
-        <div className="row" style={{ alignItems: "center", gap: 8 }}>
-          <select
-            id="scoring-select"
-            aria-label="Saved Profiles"
-            value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
-            onChange={(e) => handleSelectProfileChange(e.target.value)}
-          >
-            {isUnsavedDraft && (
-              <option value={draft.id}>
-                {draft.name.trim() || "New Profile"} (unsaved)
-              </option>
-            )}
-            {globalProfiles.length > 0 && (
-              <optgroup label="Global Presets">
-                {globalProfiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {scopedProfiles.length > 0 && (
-              <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
-                {scopedProfiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void handleNewProfile()}
-          >
-            + New Profile
-          </button>
         </div>
       </div>
 
@@ -629,55 +603,95 @@ export function ScoringEditor({
         </div>
       )}
 
-      <div className="card-subtle" style={{ marginBottom: 14 }}>
-        <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
-          <strong>Quick Presets</strong>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            {SCORING_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className="btn btn-secondary btn-sm"
-                title={preset.description}
-                onClick={() => applyPreset(preset)}
-              >
-                {preset.name}
-              </button>
-            ))}
+      <div id="se-profile-manager" className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+          <strong>Profile &amp; Quick Presets</strong>
+          <div className="row" style={{ alignItems: "center", gap: 8 }}>
+            <select
+              id="scoring-select"
+              aria-label="Saved Profiles"
+              value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+              onChange={(e) => handleSelectProfileChange(e.target.value)}
+            >
+              {isUnsavedDraft && (
+                <option value={draft.id}>
+                  {draft.name.trim() || "New Profile"} (unsaved)
+                </option>
+              )}
+              {globalProfiles.length > 0 && (
+                <optgroup label="Global Presets">
+                  {globalProfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {scopedProfiles.length > 0 && (
+                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                  {scopedProfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void handleNewProfile()}
+            >
+              + New Profile
+            </button>
           </div>
         </div>
-        <div className="row" style={{ gap: 12 }}>
-          <div className="field" style={{ flex: "2 1 240px", marginBottom: 0 }}>
-            <label htmlFor="scoring-name">Profile Name</label>
-            <input
-              id="scoring-name"
-              type="text"
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </div>
-          <div className="field" style={{ flex: "1 1 180px", marginBottom: 0 }}>
-            <label htmlFor="base-points">Base Points (100–10000)</label>
-            <input
-              id="base-points"
-              type="number"
-              min={100}
-              max={10000}
-              value={draft.basePoints}
-              onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
-            />
-          </div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+          {SCORING_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              title={preset.description}
+              onClick={() => applyPreset(preset)}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+        <div className="field" style={{ maxWidth: 360, marginBottom: 0 }}>
+          <label htmlFor="scoring-name">Profile Name</label>
+          <input
+            id="scoring-name"
+            type="text"
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
         </div>
       </div>
 
-      <div className="card-subtle" style={{ marginBottom: 14 }}>
-        <div className="row-between" style={{ marginBottom: 4 }}>
-          <label htmlFor="speed-bonus-slider">
-            <strong>Speed Bonus Share: {speedPercent}%</strong>
-          </label>
+      <div id="se-base-speed" className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+          <strong>Base Points &amp; Speed Share</strong>
           <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
             {100 - speedPercent}% accuracy · {speedPercent}% speed
           </span>
+        </div>
+        <div className="field" style={{ maxWidth: 240 }}>
+          <label htmlFor="base-points">Base Points (100–10000)</label>
+          <input
+            id="base-points"
+            type="number"
+            min={100}
+            max={10000}
+            value={draft.basePoints}
+            onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
+          />
+        </div>
+        <div style={{ marginBottom: 4 }}>
+          <label htmlFor="speed-bonus-slider">
+            <strong>Speed Bonus Share: {speedPercent}%</strong>
+          </label>
         </div>
         <p style={{ margin: "0 0 8px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
           Controls how much of Base Points depends on answering quickly. At 0%, every correct
@@ -707,7 +721,7 @@ export function ScoringEditor({
         </div>
       </div>
 
-      <div className="card-subtle" style={{ marginBottom: 14 }}>
+      <div id="se-multiplier" className="card-subtle" style={{ marginBottom: 14 }}>
         <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
           <strong>Question Multiplier</strong>
           {hasCustomMultiplierOverride && (
@@ -782,7 +796,7 @@ export function ScoringEditor({
         </div>
       </div>
 
-      <div className="card-subtle" style={{ marginBottom: 14 }}>
+      <div id="se-fff" className="card-subtle" style={{ marginBottom: 14 }}>
         <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
           <strong>Fastest Finger First (Bonus Points)</strong>
           <select
@@ -943,7 +957,7 @@ export function ScoringEditor({
       </div>
 
       {activeBank && activeBank.questions.length > 0 && (
-        <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div id="se-per-question" className="card-subtle" style={{ marginBottom: 14 }}>
           <div className="row-between" style={{ marginBottom: 6, flexWrap: "wrap", gap: 6 }}>
             <strong>Per-Question Customizations ({activeBank.title})</strong>
             <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
@@ -1007,7 +1021,7 @@ export function ScoringEditor({
         </div>
       )}
 
-      <div className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
+      <div id="se-actions" className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
           Save Scoring Profile
         </button>
@@ -1119,5 +1133,6 @@ export function ScoringEditor({
         </div>
       )}
     </div>
+    </EditorLayout>
   );
 }

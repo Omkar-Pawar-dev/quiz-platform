@@ -14,6 +14,7 @@ import {
   validateModeSettings,
 } from "@quiz-platform/shared";
 import type { QuizDb } from "../../storage/quizDb.js";
+import { EditorLayout, type EditorSidebarSection } from "./EditorSidebar.js";
 
 export interface ModeEditorProps {
   db: QuizDb;
@@ -383,7 +384,18 @@ export function ModeEditor({
     setNotice(`Applied ${label} time limit (${timeLimitSec}s). Other settings kept.`);
   };
 
+  const sidebarSections: EditorSidebarSection[] = [
+    { id: "me-preset-manager", label: "Preset & Mode" },
+    { id: "me-timers", label: "Timers & Grace" },
+    { id: "me-flow", label: "Round Flow" },
+    ...(activeBank && activeBank.questions.length > 0
+      ? [{ id: "me-per-question", label: "Per-Question Time", badge: String(activeBank.questions.length) }]
+      : []),
+    { id: "me-actions", label: "Save Settings" },
+  ];
+
   return (
+    <EditorLayout title="Mode & Time" sections={sidebarSections}>
     <div className="card">
       <div className="editor-header">
         <div>
@@ -391,52 +403,6 @@ export function ModeEditor({
           <p className="editor-subtitle">
             Configure game mode, timers, intro duration, auto-advance, and late grace window without modifying any question sheet.
           </p>
-        </div>
-        <div className="row" style={{ alignItems: "flex-end", gap: 8 }}>
-          <div className="field" style={{ marginBottom: 0, minWidth: 200 }}>
-            <label htmlFor="mode-preset-select">Saved Presets</label>
-            <select
-              id="mode-preset-select"
-              value={isUnsavedDraft ? draft.id : draftSourceId ?? ""}
-              onChange={(e) => {
-                void requestGuardedAction({ kind: "switch-preset", targetPresetId: e.target.value });
-              }}
-            >
-              {isUnsavedDraft && (
-                <option value={draft.id}>
-                  {draft.name.trim() || "Untitled Preset"} (unsaved)
-                </option>
-              )}
-              {globalPresets.length > 0 && (
-                <optgroup label="Global Presets">
-                  {globalPresets.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {scopedPresets.length > 0 && (
-                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
-                  {scopedPresets.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {visiblePresets.length === 0 && !isUnsavedDraft && (
-                <option value="">No presets</option>
-              )}
-            </select>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void requestGuardedAction({ kind: "new-preset" })}
-          >
-            + New Mode Preset
-          </button>
         </div>
       </div>
 
@@ -592,93 +558,148 @@ export function ModeEditor({
         </div>
       )}
 
-      <div className="row" style={{ alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
-          Quick Presets:
-        </span>
-        {CLASSIC_MODE_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
+      <section id="me-preset-manager" className="card-subtle" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ marginBottom: 10, gap: 10 }}>
+          <strong>Preset &amp; Mode</strong>
+          <div className="row" style={{ alignItems: "flex-end", gap: 8 }}>
+            <div className="field" style={{ marginBottom: 0, minWidth: 200 }}>
+              <label htmlFor="mode-preset-select">Saved Presets</label>
+              <select
+                id="mode-preset-select"
+                value={isUnsavedDraft ? draft.id : draftSourceId ?? ""}
+                onChange={(e) => {
+                  void requestGuardedAction({ kind: "switch-preset", targetPresetId: e.target.value });
+                }}
+              >
+                {isUnsavedDraft && (
+                  <option value={draft.id}>
+                    {draft.name.trim() || "Untitled Preset"} (unsaved)
+                  </option>
+                )}
+                {globalPresets.length > 0 && (
+                  <optgroup label="Global Presets">
+                    {globalPresets.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopedPresets.length > 0 && (
+                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                    {scopedPresets.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {visiblePresets.length === 0 && !isUnsavedDraft && (
+                  <option value="">No presets</option>
+                )}
+              </select>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void requestGuardedAction({ kind: "new-preset" })}
+            >
+              + New Mode Preset
+            </button>
+          </div>
+        </div>
 
-      <div className="row">
-        <div className="field" style={{ flex: "2 1 220px" }}>
-          <label htmlFor="mode-name">Preset Name</label>
-          <input
-            id="mode-name"
-            type="text"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-        </div>
-        <div className="field" style={{ flex: "1 1 160px" }}>
-          <label htmlFor="mode-id-select">Quiz Mode</label>
-          <select
-            id="mode-id-select"
-            value={draft.modeId}
-            onChange={(e) => setDraft({ ...draft, modeId: e.target.value })}
-          >
-            {modes.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <div className="row">
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="time-limit-sec">Default Time Limit (5–300 sec)</label>
-          <input
-            id="time-limit-sec"
-            type="number"
-            min={5}
-            max={300}
-            value={draft.timeLimitSec}
-            onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
-          />
-        </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="intro-ms">Question Intro (ms)</label>
-          <input
-            id="intro-ms"
-            type="number"
-            min={0}
-            max={30000}
-            step={500}
-            value={draft.introMs}
-            onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
-          />
-          <span className="field-hint">
-            Shows the prompt before answer buttons unlock (lets images preload).
+        <div className="row" style={{ alignItems: "center", gap: 8, marginBottom: 12 }}>
+          <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
+            Quick Presets:
           </span>
+          {CLASSIC_MODE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
+              onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label htmlFor="grace-ms">Late Grace (ms)</label>
-          <input
-            id="grace-ms"
-            type="number"
-            min={0}
-            max={10000}
-            step={100}
-            value={draft.lateGraceMs}
-            onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
-          />
-          <span className="field-hint">
-            Extra buffer for answers arriving right as the timer hits zero.
-          </span>
-        </div>
-      </div>
 
-      <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
+        <div className="row">
+          <div className="field" style={{ flex: "2 1 220px", marginBottom: 0 }}>
+            <label htmlFor="mode-name">Preset Name</label>
+            <input
+              id="mode-name"
+              type="text"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+          </div>
+          <div className="field" style={{ flex: "1 1 160px", marginBottom: 0 }}>
+            <label htmlFor="mode-id-select">Quiz Mode</label>
+            <select
+              id="mode-id-select"
+              value={draft.modeId}
+              onChange={(e) => setDraft({ ...draft, modeId: e.target.value })}
+            >
+              {modes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section id="me-timers" className="card-subtle" style={{ marginBottom: 14 }}>
+        <strong style={{ display: "block", marginBottom: 10 }}>Timers &amp; Grace</strong>
+        <div className="row">
+          <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+            <label htmlFor="time-limit-sec">Default Time Limit (5–300 sec)</label>
+            <input
+              id="time-limit-sec"
+              type="number"
+              min={5}
+              max={300}
+              value={draft.timeLimitSec}
+              onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
+            />
+          </div>
+          <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+            <label htmlFor="intro-ms">Question Intro (ms)</label>
+            <input
+              id="intro-ms"
+              type="number"
+              min={0}
+              max={30000}
+              step={500}
+              value={draft.introMs}
+              onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
+            />
+            <span className="field-hint">
+              Shows the prompt before answer buttons unlock (lets images preload).
+            </span>
+          </div>
+          <div className="field" style={{ flex: 1, marginBottom: 0 }}>
+            <label htmlFor="grace-ms">Late Grace (ms)</label>
+            <input
+              id="grace-ms"
+              type="number"
+              min={0}
+              max={10000}
+              step={100}
+              value={draft.lateGraceMs}
+              onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
+            />
+            <span className="field-hint">
+              Extra buffer for answers arriving right as the timer hits zero.
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div id="me-flow" style={{ display: "grid", gap: 10, marginBottom: 14 }}>
         <div className="card-subtle" style={{ display: "grid", gap: 6 }}>
           <label className="row" style={{ gap: 8 }}>
             <input
@@ -748,7 +769,7 @@ export function ModeEditor({
       </div>
 
       {activeBank && activeBank.questions.length > 0 && (
-        <div className="card-subtle" style={{ marginBottom: 14 }}>
+        <div id="me-per-question" className="card-subtle" style={{ marginBottom: 14 }}>
           <strong>Per-Question Time Overrides ({activeBank.title})</strong>
           <div className="table-scroll" style={{ marginTop: 8 }}>
             <table className="data-table">
@@ -790,11 +811,12 @@ export function ModeEditor({
         </div>
       )}
 
-      <div className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
+      <div id="me-actions" className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
         <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
           Save Mode Settings
         </button>
       </div>
     </div>
+    </EditorLayout>
   );
 }
