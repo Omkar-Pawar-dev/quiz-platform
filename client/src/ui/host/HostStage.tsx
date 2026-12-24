@@ -68,6 +68,10 @@ export function HostStage({
   const [copied, setCopied] = useState(false);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
+  const [autoAdvanceRemainingMs, setAutoAdvanceRemainingMs] = useState(0);
+  const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
+  const autoAdvanceDeadlineRef = useRef<number | null>(null);
+  const autoAdvanceFiredKeyRef = useRef<string | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [pastReports, setPastReports] = useState<SessionReport[]>([]);
   const [selectedPastReport, setSelectedPastReport] = useState<SessionReport | null>(null);
@@ -117,6 +121,75 @@ export function HostStage({
     const id = setInterval(tick, 150);
     return () => clearInterval(id);
   }, [engineState?.phase, engineState?.questionEndsAtMs]);
+
+  useEffect(() => {
+    const phase = engineState?.phase;
+    const isAutoPhase = phase === "QUESTION_REVEAL" || phase === "LEADERBOARD";
+    if (!engineState?.autoAdvance || !isAutoPhase) {
+      autoAdvanceDeadlineRef.current = null;
+      autoAdvanceFiredKeyRef.current = null;
+      setAutoAdvanceRemainingMs(0);
+      setAutoAdvancePaused(false);
+      return;
+    }
+    const delayMs = Math.max(1000, engineState.autoAdvanceDelaySec * 1000);
+    autoAdvanceDeadlineRef.current = Date.now() + delayMs;
+    autoAdvanceFiredKeyRef.current = null;
+    setAutoAdvanceRemainingMs(delayMs);
+    setAutoAdvancePaused(false);
+  }, [
+    engineState?.phase,
+    engineState?.questionIndex,
+    engineState?.autoAdvance,
+    engineState?.autoAdvanceDelaySec,
+  ]);
+
+  useEffect(() => {
+    const phase = engineState?.phase;
+    const isAutoPhase = phase === "QUESTION_REVEAL" || phase === "LEADERBOARD";
+    if (!engineState?.autoAdvance || !isAutoPhase || autoAdvancePaused) {
+      return;
+    }
+    const phaseKey = `${phase}:${engineState.questionIndex}`;
+    const tick = () => {
+      const deadline = autoAdvanceDeadlineRef.current;
+      if (deadline === null) return;
+      const left = Math.max(0, deadline - Date.now());
+      setAutoAdvanceRemainingMs(left);
+      if (left <= 0 && autoAdvanceFiredKeyRef.current !== phaseKey) {
+        autoAdvanceFiredKeyRef.current = phaseKey;
+        if (phase === "QUESTION_REVEAL") {
+          void adManagerRef.current.showInterstitial("round-interstitial");
+          void engineRef.current?.showLeaderboard();
+        } else if (phase === "LEADERBOARD") {
+          void engineRef.current?.nextQuestion();
+        }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 150);
+    return () => clearInterval(id);
+  }, [
+    engineState?.phase,
+    engineState?.questionIndex,
+    engineState?.autoAdvance,
+    autoAdvancePaused,
+  ]);
+
+  const handleToggleAutoAdvancePause = () => {
+    if (autoAdvancePaused) {
+      autoAdvanceDeadlineRef.current = Date.now() + Math.max(0, autoAdvanceRemainingMs);
+      setAutoAdvancePaused(false);
+    } else {
+      const left =
+        autoAdvanceDeadlineRef.current !== null
+          ? Math.max(0, autoAdvanceDeadlineRef.current - Date.now())
+          : autoAdvanceRemainingMs;
+      setAutoAdvanceRemainingMs(left);
+      autoAdvanceDeadlineRef.current = null;
+      setAutoAdvancePaused(true);
+    }
+  };
 
   useEffect(() => {
     if (engineState?.phase === "LOBBY" && bannerRef.current) {
@@ -622,18 +695,38 @@ export function HostStage({
 
       {engineState.phase === "QUESTION_REVEAL" && currentQ && engineState.currentReveal && (
         <div className="card">
-          <div className="row-between">
+          <div className="row-between" style={{ gap: 10, flexWrap: "wrap" }}>
             <span className="pill">Question Reveal</span>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                void adManagerRef.current.showInterstitial("round-interstitial");
-                void engineRef.current?.showLeaderboard();
-              }}
-            >
-              Show Leaderboard
-            </button>
+            <div className="row" style={{ alignItems: "center", gap: 8 }}>
+              {engineState.autoAdvance && (
+                <>
+                  <span style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                    {autoAdvancePaused
+                      ? `Auto-advance paused (${Math.ceil(autoAdvanceRemainingMs / 1000)}s left)`
+                      : `Leaderboard in ${Math.ceil(autoAdvanceRemainingMs / 1000)}s…`}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleToggleAutoAdvancePause}
+                  >
+                    {autoAdvancePaused ? "Resume" : "Pause"}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  autoAdvanceFiredKeyRef.current = `${engineState.phase}:${engineState.questionIndex}`;
+                  autoAdvanceDeadlineRef.current = null;
+                  void adManagerRef.current.showInterstitial("round-interstitial");
+                  void engineRef.current?.showLeaderboard();
+                }}
+              >
+                Show Leaderboard
+              </button>
+            </div>
           </div>
 
           <h2>{currentQ.prompt}</h2>
@@ -650,17 +743,41 @@ export function HostStage({
 
       {engineState.phase === "LEADERBOARD" && (
         <div className="card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
+          <div className="row-between" style={{ marginBottom: 12, gap: 10, flexWrap: "wrap" }}>
             <h2 style={{ margin: 0 }}>Standings</h2>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => void engineRef.current?.nextQuestion()}
-            >
-              {engineState.questionIndex + 1 < engineState.totalQuestions
-                ? "Next Question"
-                : "Show Final Podium"}
-            </button>
+            <div className="row" style={{ alignItems: "center", gap: 8 }}>
+              {engineState.autoAdvance && (
+                <>
+                  <span style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                    {autoAdvancePaused
+                      ? `Auto-advance paused (${Math.ceil(autoAdvanceRemainingMs / 1000)}s left)`
+                      : engineState.questionIndex + 1 < engineState.totalQuestions
+                        ? `Next question in ${Math.ceil(autoAdvanceRemainingMs / 1000)}s…`
+                        : `Final podium in ${Math.ceil(autoAdvanceRemainingMs / 1000)}s…`}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleToggleAutoAdvancePause}
+                  >
+                    {autoAdvancePaused ? "Resume" : "Pause"}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  autoAdvanceFiredKeyRef.current = `${engineState.phase}:${engineState.questionIndex}`;
+                  autoAdvanceDeadlineRef.current = null;
+                  void engineRef.current?.nextQuestion();
+                }}
+              >
+                {engineState.questionIndex + 1 < engineState.totalQuestions
+                  ? "Next Question"
+                  : "Show Final Podium"}
+              </button>
+            </div>
           </div>
           <div className="table-scroll">
             <table className="data-table">
