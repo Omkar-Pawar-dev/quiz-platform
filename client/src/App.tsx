@@ -168,7 +168,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
           <span>Quiz Platform</span>
         </button>
         <div className="header-actions">
-          {view !== "host" && (
+          {view === "landing" && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={goHost}>
               Host a Quiz
             </button>
