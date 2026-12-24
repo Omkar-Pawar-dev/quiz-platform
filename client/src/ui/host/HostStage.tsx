@@ -69,7 +69,9 @@ export function HostStage({
   const [roomError, setRoomError] = useState<string | null>(null);
   const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
   const [copied, setCopied] = useState(false);
+  const [qrZoomed, setQrZoomed] = useState(false);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const qrZoomCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
   const [autoAdvanceRemainingMs, setAutoAdvanceRemainingMs] = useState(0);
   const [autoAdvancePaused, setAutoAdvancePaused] = useState(false);
@@ -212,6 +214,21 @@ export function HostStage({
       // ignore QR render errors in headless tests without canvas
     });
   }, [engineState?.roomCode, engineState?.phase]);
+
+  useEffect(() => {
+    if (!qrZoomed || !engineState?.roomCode || !qrZoomCanvasRef.current) {
+      return;
+    }
+    const url = buildJoinInviteUrl(engineState.roomCode);
+    void QRCode.toCanvas(qrZoomCanvasRef.current, url, { width: 340, margin: 2 }).catch(() => {
+      // ignore QR render errors in headless tests without canvas
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQrZoomed(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [qrZoomed, engineState?.roomCode]);
 
   useEffect(() => {
     const q = engineState?.currentQuestion;
@@ -641,16 +658,57 @@ export function HostStage({
                 </button>
               </div>
             </div>
-            <div className="qr-box">
+            <button
+              type="button"
+              className="qr-box"
+              aria-label={`Enlarge QR code for room ${engineState.roomCode}`}
+              onClick={() => setQrZoomed(true)}
+            >
               <canvas
                 ref={qrCanvasRef}
                 aria-label={`QR code for room ${engineState.roomCode}`}
                 width={170}
                 height={170}
               />
-              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Scan to join</div>
-            </div>
+              <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: 4 }}>
+                Tap to enlarge
+              </div>
+            </button>
           </div>
+
+          {qrZoomed && (
+            <div
+              className="modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Enlarged QR Code"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setQrZoomed(false);
+              }}
+            >
+              <div className="modal-panel qr-zoom-panel">
+                <div className="row-between" style={{ marginBottom: 12 }}>
+                  <strong>Room {engineState.roomCode}</strong>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setQrZoomed(false)}
+                  >
+                    Close
+                  </button>
+                </div>
+                <canvas
+                  ref={qrZoomCanvasRef}
+                  aria-label={`Enlarged QR code for room ${engineState.roomCode}`}
+                  width={340}
+                  height={340}
+                />
+                <p style={{ margin: "10px 0 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                  Scan to join Room <strong>{engineState.roomCode}</strong>
+                </p>
+              </div>
+            </div>
+          )}
 
           <div ref={bannerRef} />
 
