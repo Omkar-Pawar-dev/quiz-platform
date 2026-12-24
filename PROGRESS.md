@@ -28,7 +28,16 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | 5.5 | Load test (`tests/load/`), metrics, final DoD report | passed (simulated 250-peer transport; Render + Pages deployed) | committed |
 | Deploy | GitHub repo, Render Free signaling + Metered TURN, GitHub Pages SPA | deployed & verified (cellular smoke test pending) | committed |
 | Repo Split | Public `master` cleaned (4c0b41a); local `dev` branch & push locks set | completed & logged | committed |
-| CI/CD | Unified `.github/workflows/ci-cd.yml`, Render deploy-hook gate, `scripts/smoke-test.mjs` | passed on `feat/ci-cd` (not pushed to `master`) | committed |
+| CI/CD | Unified `.github/workflows/ci-cd.yml`, Render deploy-hook gate, `scripts/smoke-test.mjs` | passed & promoted to `master` | `9bf0190` |
+| CI/CD Pages Fix | Dispatch `ci-cd.yml` on `master` after `promote-to-master` (respects `github-pages` protection) | passed & promoted to `master` | `88cad9f` |
+| Fix: New Sheet | `+ New Sheet` render-time sync fix, `(unsaved)` option, dirty-sheet switch guard (`fix/new-sheet-flow`) | passed & promoted to `master` (`172a2b9`) | `bcab7d7` |
+| Scoring & TURN | Footer **Network ▾** TURN toggle, Speed Bonus Share slider, Multiplier & 3 FFF modes, `bankScoringOverrides` DB v2 (`feat/scoring-redesign-and-turn-menu`) | passed & promoted to `master` (`59f54a5`) | `b3e15b5` |
+| Step 1 of 3 | Host Studio nav (**Live Stage** \| **Question Editor** \| **History**), `HistoryView`, bulk JSON/CSV export (`feat/studio-nav-and-history`) | passed & promoted to `master` (`bf3e325`) | `df77c50` |
+| README Sync | Synced visitor `README.md` edits from `origin/master` into local `dev` | local only (not yet pushed to `origin/dev`) | `4e52e19` |
+| Step 2 of 3 | Classic 30s/60s presets, auto-advance countdown (`7s`, `3–30s`, Pause/Resume), `ModeEditor` draft guard (`feat/mode-presets-and-autoadvance`) | passed & merged locally (not yet pushed to `origin/dev`) | `aaf6334` |
+| Step 3 of 3 | Global vs. questionnaire-scoped presets, duplicate global check, filtered dropdowns (`feat/scoped-presets`) | in progress | pending |
+
+> **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
 ### Step 0.1 Details (Passed)
 - **Files:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `render.yaml`, `.github/workflows/pages.yml`, `README.md`, `PRIVACY.md`, `SPEC.md`, `DECISIONS.md`, `PROGRESS.md`, `shared/*`, `signaling-server/*`, `client/*`
