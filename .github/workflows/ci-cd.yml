@@ -48,7 +48,7 @@ jobs:
           if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
             npm test
           else
-            echo "No test script on this branch (clean production branch); skipping Vitest."
+            echo "No test script on this branch; skipping Vitest."
           fi
 
       - name: Build shared, signaling-server, and client
@@ -56,6 +56,7 @@ jobs:
           VITE_BASE: ${{ vars.VITE_BASE || format('/{0}/', github.event.repository.name) }}
           VITE_SIGNALING_HTTP_URL: ${{ vars.VITE_SIGNALING_HTTP_URL }}
           VITE_SIGNALING_WS_URL: ${{ vars.VITE_SIGNALING_WS_URL }}
+          VITE_COMMIT_SHA: ${{ github.sha }}
         run: npm run build
 
       - name: Upload Pages artifact
@@ -138,8 +139,20 @@ jobs:
     name: Trigger Signaling Deploy (Render)
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
     needs: ci
+    outputs:
+      previous_deploy_id: ${{ steps.previous.outputs.previous_deploy_id }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Capture previous live Render deploy
+        id: previous
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: node scripts/render-deploy.mjs previous
+
       - name: Trigger Render Deploy Hook
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -151,6 +164,13 @@ jobs:
           curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
           echo ""
           echo "Render deploy triggered successfully."
+
+      - name: Verify deployed Render commit
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          EXPECTED_COMMIT_SHA: ${{ github.sha }}
+        run: node scripts/render-deploy.mjs verify
 
   smoke-test:
     name: Post-Deploy Smoke Test
@@ -171,9 +191,43 @@ jobs:
         run: npm ci
 
       - name: Verify live GitHub Pages & Render signaling
+        id: smoke
+        continue-on-error: true
         env:
           PAGES_URL: ${{ needs.deploy-pages.outputs.page_url || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
           SIGNALING_HTTP_URL: ${{ vars.VITE_SIGNALING_HTTP_URL }}
           SIGNALING_WS_URL: ${{ vars.VITE_SIGNALING_WS_URL }}
+          EXPECTED_COMMIT_SHA: ${{ github.sha }}
           SMOKE_WAIT_MS: "180000"
         run: npm run smoke-test
+
+      - name: Roll back failed Render deploy
+        if: steps.smoke.outcome == 'failure'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_PREVIOUS_DEPLOY_ID: ${{ needs.deploy-render.outputs.previous_deploy_id }}
+        run: node scripts/render-deploy.mjs rollback
+
+      - name: Revert GitHub Pages deployment commit
+        if: steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "418982749+github-actions[bot]@users.noreply.github.com"
+          git fetch origin master
+          git switch master
+          if git log -1 --pretty=%B | grep -q '\[CI rollback\]'; then
+            echo "The current commit is already a CI rollback; skipping another revert."
+            exit 0
+          fi
+          git revert --no-commit "${{ github.sha }}"
+          git commit -m "Rollback failed deployment ${{ github.sha }} [CI rollback]" -m "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
+          git push origin master
+
+      - name: Fail the smoke-test job
+        if: steps.smoke.outcome == 'failure'
+        run: |
+          echo "::error::Post-deploy smoke test failed; Render and Pages rollback initiated."
+          exit 1
