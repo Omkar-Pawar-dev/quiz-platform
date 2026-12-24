@@ -66,10 +66,10 @@ export function HistoryView({ db }: HistoryViewProps) {
 
   return (
     <div className="card">
-      <div className="row-between" style={{ marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
+      <div className="editor-header">
         <div>
-          <h2 style={{ margin: 0 }}>Previous Sessions</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          <h2>Previous Sessions</h2>
+          <p className="editor-subtitle">
             All completed quiz reports saved locally in this browser (IndexedDB).
           </p>
         </div>
@@ -114,8 +114,12 @@ export function HistoryView({ db }: HistoryViewProps) {
             <tbody>
               {reports.map((rep) => (
                 <tr key={rep.sessionId}>
-                  <td>{rep.bankTitle}</td>
-                  <td>{rep.modeId}</td>
+                  <td>
+                    <strong>{rep.bankTitle}</strong>
+                  </td>
+                  <td>
+                    <span className="pill">{rep.modeId}</span>
+                  </td>
                   <td>{rep.contestants.length}</td>
                   <td>{new Date(rep.finishedAtMs).toLocaleString()}</td>
                   <td>

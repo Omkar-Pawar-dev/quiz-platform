@@ -503,14 +503,14 @@ export function QuestionEditor({
 
   return (
     <div className="card">
-      <div className="row-between" style={{ marginBottom: 12 }}>
+      <div className="editor-header">
         <div>
-          <h2 style={{ margin: 0 }}>Question Sheet Editor</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+          <h2>Question Sheet Editor</h2>
+          <p className="editor-subtitle">
             Questions and answers only — points, time limits, and mode rules live in their own tabs.
           </p>
         </div>
-        <div className="row">
+        <div className="row" style={{ gap: 8 }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -584,9 +584,9 @@ export function QuestionEditor({
       </div>
 
       {draft.questions.map((q, idx) => (
-        <div key={q.id} className="card-subtle" style={{ marginBottom: 14 }}>
-          <div className="row-between" style={{ marginBottom: 10 }}>
-            <strong>Question {idx + 1}</strong>
+        <div key={q.id} className="question-card">
+          <div className="question-card-header">
+            <span className="question-badge">Question {idx + 1}</span>
             <div className="row">
               <select
                 aria-label={`Question ${idx + 1} type`}
@@ -628,7 +628,7 @@ export function QuestionEditor({
             />
           </div>
 
-          <div className="row" style={{ marginBottom: 10 }}>
+          <div className="row" style={{ marginBottom: 10, alignItems: "flex-end" }}>
             <div className="field" style={{ flex: "2 1 240px", marginBottom: 0 }}>
               <label>Image URL (https:// only{q.type === "IMAGE_BASED" ? ", required" : ", optional"})</label>
               <input
@@ -659,6 +659,24 @@ export function QuestionEditor({
               <label>Or Upload Image (JPEG/PNG/WebP)</label>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => handleImageUpload(idx, e)} />
             </div>
+            {q.image && "assetId" in q.image && (
+              <span className="pill ok" style={{ marginBottom: 6 }}>
+                Uploaded image attached
+              </span>
+            )}
+            {q.image && q.type !== "IMAGE_BASED" && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const next = { ...q };
+                  delete next.image;
+                  updateQuestion(idx, next);
+                }}
+              >
+                Clear Image
+              </button>
+            )}
           </div>
 
           <div className="row" style={{ marginBottom: 10 }}>
@@ -684,9 +702,11 @@ export function QuestionEditor({
 
           {(q.type === "MULTIPLE_CHOICE" || q.type === "IMAGE_BASED") && (
             <div>
-              <strong style={{ display: "block", marginBottom: 6 }}>Options (2–6)</strong>
+              <strong style={{ display: "block", marginBottom: 8, fontSize: "0.9rem" }}>
+                Options (2–6) — select the correct answer
+              </strong>
               {q.options.map((opt, optIdx) => (
-                <div key={opt.id} className="row" style={{ marginBottom: 6 }}>
+                <div key={opt.id} className="option-row">
                   <input
                     type="radio"
                     name={`correct-${q.id}`}
@@ -696,7 +716,7 @@ export function QuestionEditor({
                   />
                   <input
                     type="text"
-                    style={{ flex: 1, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
+                    className="option-input"
                     value={opt.text}
                     maxLength={200}
                     placeholder={`Option ${optIdx + 1}`}
@@ -927,7 +947,7 @@ export function QuestionEditor({
         </div>
       ))}
 
-      <div className="row-between">
+      <div className="editor-footer-bar">
         <button
           type="button"
           className="btn btn-secondary"
