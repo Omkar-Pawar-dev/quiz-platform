@@ -17,6 +17,7 @@ const EXCLUDED_TOP_LEVEL = new Set([
   "PROGRESS.md",
   "DECISIONS.md",
   "SPEC.md",
+  "USER_FLOWS.md",
   "README.md",
   "SELF_HOSTING.md",
 ]);
@@ -91,7 +92,7 @@ function transformFileContent(relPosix, content) {
   }
   if (relPosix === ".gitignore") {
     const lines = content.split(/\r?\n/);
-    for (const entry of [".cursor/", "PROGRESS.md", "DECISIONS.md", "SPEC.md"]) {
+    for (const entry of [".cursor/", "PROGRESS.md", "DECISIONS.md", "SPEC.md", "USER_FLOWS.md"]) {
       if (!lines.includes(entry)) {
         lines.push(entry);
       }
