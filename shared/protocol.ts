@@ -8,6 +8,8 @@ import type {
   PublicQuestion,
   QuestionReveal,
   QuestionType,
+  TeamConfig,
+  TeamRecord,
 } from "./types.js";
 
 export const MAX_PLAYERS = 250;
@@ -225,6 +227,16 @@ export type DataChannelMessage =
       total: number;
       data: string;
     }
+  | { type: "CREATE_TEAM"; name: string }
+  | { type: "JOIN_TEAM"; teamId: string }
+  | { type: "LEAVE_TEAM" }
+  | {
+      type: "TEAM_SYNC";
+      teamConfig: TeamConfig;
+      teams: TeamRecord[];
+      selfTeamId: string | null;
+    }
+  | { type: "TEAM_ERROR"; message: string }
   | { type: "PING"; clientSentAtMs: number }
   | { type: "PONG"; clientSentAtMs: number; hostNowMs: number };
 
@@ -988,6 +1000,64 @@ function validateQuestionReveal(input: unknown): QuestionReveal | null {
   };
 }
 
+export function sanitizeTeamName(raw: unknown): string | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const normalized = raw.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const collapsed = normalized.replace(/\s+/g, " ");
+  if (collapsed.length < 1 || collapsed.length > 24) {
+    return null;
+  }
+  return collapsed;
+}
+
+function validateTeamConfig(input: unknown): TeamConfig | null {
+  if (!isPlainObject(input) || hasDangerousKeys(input)) {
+    return null;
+  }
+  if (
+    typeof input.enabled !== "boolean" ||
+    !isNonNegativeInt(input.maxTeamSize) ||
+    input.maxTeamSize < 2 ||
+    input.maxTeamSize > 20 ||
+    typeof input.allowSolo !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    enabled: input.enabled,
+    maxTeamSize: input.maxTeamSize,
+    allowSolo: input.allowSolo,
+  };
+}
+
+function validateTeamRecord(input: unknown): TeamRecord | null {
+  if (!isPlainObject(input) || hasDangerousKeys(input)) {
+    return null;
+  }
+  if (
+    !isNonEmptyString(input.teamId, MAX_ID_LEN) ||
+    !isNonEmptyString(input.name, 40) ||
+    !Array.isArray(input.memberIds) ||
+    input.memberIds.length > 20
+  ) {
+    return null;
+  }
+  const memberIds: string[] = [];
+  for (const id of input.memberIds) {
+    if (!isNonEmptyString(id, MAX_ID_LEN)) {
+      return null;
+    }
+    memberIds.push(id);
+  }
+  return {
+    teamId: input.teamId,
+    name: input.name,
+    memberIds,
+  };
+}
+
 export function validateDataChannelMessage(input: unknown): DataChannelMessage | null {
   if (!isPlainObject(input) || !isNonEmptyString(input.type, 40) || hasDangerousKeys(input)) {
     return null;
@@ -1225,6 +1295,58 @@ export function validateDataChannelMessage(input: unknown): DataChannelMessage |
         self,
         isFinal: input.isFinal,
       };
+    }
+    case "CREATE_TEAM": {
+      if ("playerId" in input || "hostToken" in input || "resumeToken" in input) {
+        return null;
+      }
+      const name = sanitizeTeamName(input.name);
+      if (!name) {
+        return null;
+      }
+      return { type: "CREATE_TEAM", name };
+    }
+    case "JOIN_TEAM": {
+      if ("playerId" in input || "hostToken" in input || "resumeToken" in input) {
+        return null;
+      }
+      if (!isNonEmptyString(input.teamId, MAX_ID_LEN)) {
+        return null;
+      }
+      return { type: "JOIN_TEAM", teamId: input.teamId };
+    }
+    case "LEAVE_TEAM": {
+      if ("playerId" in input || "hostToken" in input || "resumeToken" in input) {
+        return null;
+      }
+      return { type: "LEAVE_TEAM" };
+    }
+    case "TEAM_SYNC": {
+      const teamConfig = validateTeamConfig(input.teamConfig);
+      if (!teamConfig || !Array.isArray(input.teams) || input.teams.length > MAX_PLAYERS) {
+        return null;
+      }
+      const teams: TeamRecord[] = [];
+      for (const t of input.teams) {
+        const validated = validateTeamRecord(t);
+        if (!validated) return null;
+        teams.push(validated);
+      }
+      if (input.selfTeamId !== null && !isNonEmptyString(input.selfTeamId, MAX_ID_LEN)) {
+        return null;
+      }
+      return {
+        type: "TEAM_SYNC",
+        teamConfig,
+        teams,
+        selfTeamId: input.selfTeamId,
+      };
+    }
+    case "TEAM_ERROR": {
+      if (!isNonEmptyString(input.message, 200)) {
+        return null;
+      }
+      return { type: "TEAM_ERROR", message: input.message };
     }
     case "GAME_OVER": {
       if (!isFiniteNumber(input.hostNowMs)) {

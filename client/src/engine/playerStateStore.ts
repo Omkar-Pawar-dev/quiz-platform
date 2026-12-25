@@ -11,6 +11,8 @@ import {
   type QuestionReveal,
   type QuestionType,
   type SessionReport,
+  type TeamConfig,
+  type TeamRecord,
   computeRemainingMs,
   hasDangerousKeys,
   isPlainObject,
@@ -49,6 +51,10 @@ export interface PlayerStateSnapshot {
   leaderboardSelf: LeaderboardEntry | null;
   isFinalLeaderboard: boolean;
   raceFinished: boolean;
+  teamConfig: TeamConfig | null;
+  teams: TeamRecord[];
+  selfTeamId: string | null;
+  teamError: string | null;
   assetUrls: Record<string, string>;
   report: SessionReport | null;
 }
@@ -81,6 +87,10 @@ export class PlayerStateStore {
     leaderboardSelf: null,
     isFinalLeaderboard: false,
     raceFinished: false,
+    teamConfig: null,
+    teams: [],
+    selfTeamId: null,
+    teamError: null,
     assetUrls: {},
     report: null,
   };
@@ -306,6 +316,27 @@ export class PlayerStateStore {
           leaderboardTop: msg.top,
           leaderboardSelf: msg.self,
           isFinalLeaderboard: true,
+        };
+        this.emit();
+        break;
+      }
+
+      case "TEAM_SYNC": {
+        this.state = {
+          ...this.state,
+          teamConfig: msg.teamConfig,
+          teams: msg.teams,
+          selfTeamId: msg.selfTeamId,
+          teamError: null,
+        };
+        this.emit();
+        break;
+      }
+
+      case "TEAM_ERROR": {
+        this.state = {
+          ...this.state,
+          teamError: msg.message,
         };
         this.emit();
         break;

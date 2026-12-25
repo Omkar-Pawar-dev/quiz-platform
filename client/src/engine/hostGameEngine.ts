@@ -16,6 +16,8 @@ import {
   type ScoringProfile,
   type SessionReport,
   type SubmissionRecord,
+  type TeamConfig,
+  type TeamRecord,
   AUTO_ADVANCE_DEFAULT_SEC,
   RACE_TOTAL_TIME_DEFAULT_SEC,
   buildLeaderboardSync,
@@ -29,6 +31,7 @@ import {
   raceMode,
   rankLeaderboard,
   resolveQuestionScoring,
+  sanitizeTeamName,
   scoreRaceSession,
   shuffleOrderingItems,
   toPublicQuestion,
@@ -63,6 +66,7 @@ export interface HostGameEngineOptions {
   hostToken: string;
   sessionId?: string;
   shareFullReport?: boolean;
+  teamConfig?: TeamConfig;
   nowFn?: () => number;
 }
 
@@ -87,6 +91,9 @@ export interface HostEngineStateView {
   autoAdvanceDelaySec: number;
   playerProgress: Record<string, RacePlayerProgress>;
   raceFinishedCount: number;
+  teamConfig: TeamConfig;
+  teams: TeamRecord[];
+  soloConnectedCount: number;
 }
 
 function cloneFrozen<T>(val: T): T {
@@ -115,6 +122,8 @@ export class HostGameEngine {
   private answersByQuestionId: Record<string, Record<string, SubmissionRecord>> = {};
   private gradedQuestionIds = new Set<string>();
   private playerProgress: Record<string, RacePlayerProgress> = {};
+  private teamConfig: TeamConfig;
+  private teams: Record<string, TeamRecord> = {};
   private revealsByQuestionId: Record<string, QuestionReveal> = {};
   private assetReadyByAssetId: Record<string, Set<string>> = {};
   private createdAtMs: number;
@@ -142,6 +151,9 @@ export class HostGameEngine {
     this.scoringProfile = cloneFrozen(options.scoringProfile);
     this.modeSettings = cloneFrozen(options.modeSettings);
     this.shareFullReport = options.shareFullReport ?? false;
+    this.teamConfig = options.teamConfig
+      ? cloneFrozen(options.teamConfig)
+      : { enabled: false, maxTeamSize: 4, allowSolo: true };
     const now = this.nowFn();
     this.createdAtMs = now;
     this.updatedAtMs = now;
@@ -177,6 +189,10 @@ export class HostGameEngine {
     engine.answersByQuestionId = cloneFrozen(snapshot.answersByQuestionId);
     engine.gradedQuestionIds = new Set(snapshot.gradedQuestionIds);
     engine.playerProgress = snapshot.playerProgress ? cloneFrozen(snapshot.playerProgress) : {};
+    engine.teamConfig = snapshot.teamConfig
+      ? cloneFrozen(snapshot.teamConfig)
+      : { enabled: false, maxTeamSize: 4, allowSolo: true };
+    engine.teams = snapshot.teams ? cloneFrozen(snapshot.teams) : {};
     engine.createdAtMs = snapshot.createdAtMs;
     engine.updatedAtMs = snapshot.updatedAtMs;
 
@@ -270,6 +286,9 @@ export class HostGameEngine {
       autoAdvanceDelaySec: validatedModeOptions?.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC,
       playerProgress: cloneFrozen(this.playerProgress),
       raceFinishedCount: Object.values(this.playerProgress).filter((p) => p.finishedAtMs !== null).length,
+      teamConfig: cloneFrozen(this.teamConfig),
+      teams: cloneFrozen(Object.values(this.teams)),
+      soloConnectedCount: playerList.filter((p) => p.connected && !p.teamId).length,
     };
   }
 
@@ -341,6 +360,8 @@ export class HostGameEngine {
       answersByQuestionId: this.answersByQuestionId,
       gradedQuestionIds: Array.from(this.gradedQuestionIds),
       playerProgress: this.playerProgress,
+      teamConfig: this.teamConfig,
+      teams: this.teams,
       createdAtMs: this.createdAtMs,
       updatedAtMs: this.nowFn(),
     };
@@ -530,6 +551,24 @@ export class HostGameEngine {
           reveal,
           leaderboard,
         });
+        if (this.teamConfig.enabled) {
+          this.sendTeamSyncToPeer(playerId);
+        }
+        break;
+      }
+
+      case "CREATE_TEAM": {
+        this.handleCreateTeam(playerId, msg.name);
+        break;
+      }
+
+      case "JOIN_TEAM": {
+        this.handleJoinTeam(playerId, msg.teamId);
+        break;
+      }
+
+      case "LEAVE_TEAM": {
+        this.handleLeaveTeam(playerId);
         break;
       }
 
@@ -732,9 +771,144 @@ export class HostGameEngine {
     }
   }
 
+  private sendTeamSyncToPeer(playerId: string): void {
+    const player = this.players[playerId];
+    this.transport.sendToPeer(playerId, {
+      type: "TEAM_SYNC",
+      teamConfig: cloneFrozen(this.teamConfig),
+      teams: cloneFrozen(Object.values(this.teams)),
+      selfTeamId: player?.teamId ?? null,
+    });
+  }
+
+  private broadcastTeamSync(): void {
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+    for (const pid of connectedIds) {
+      this.sendTeamSyncToPeer(pid);
+    }
+  }
+
+  private removePlayerFromCurrentTeam(playerId: string): void {
+    const player = this.players[playerId];
+    const currentTeamId = player?.teamId;
+    if (!currentTeamId) return;
+    const team = this.teams[currentTeamId];
+    if (team) {
+      team.memberIds = team.memberIds.filter((id) => id !== playerId);
+      if (team.memberIds.length === 0) {
+        delete this.teams[currentTeamId];
+      }
+    }
+    if (player) {
+      player.teamId = null;
+    }
+  }
+
+  private handleCreateTeam(playerId: string, rawName: string): void {
+    if (!this.teamConfig.enabled || this.phase !== "LOBBY") {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: "Teams can only be created in the lobby before the quiz starts.",
+      });
+      return;
+    }
+    const player = this.players[playerId];
+    if (!player) return;
+    const cleanName = sanitizeTeamName(rawName);
+    if (!cleanName) {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: "Team name must be 1–24 characters.",
+      });
+      return;
+    }
+    const exists = Object.values(this.teams).some(
+      (t) => t.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (exists) {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: `A team named "${cleanName}" already exists.`,
+      });
+      return;
+    }
+    this.removePlayerFromCurrentTeam(playerId);
+    const teamId = `team_${generateSecureToken(8).slice(0, 8)}`;
+    this.teams[teamId] = {
+      teamId,
+      name: cleanName,
+      memberIds: [playerId],
+    };
+    player.teamId = teamId;
+    void this.persistSnapshot();
+    this.emitState();
+    this.broadcastTeamSync();
+  }
+
+  private handleJoinTeam(playerId: string, teamId: string): void {
+    if (!this.teamConfig.enabled || this.phase !== "LOBBY") {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: "Teams are locked once the quiz starts.",
+      });
+      return;
+    }
+    const player = this.players[playerId];
+    if (!player) return;
+    const target = this.teams[teamId];
+    if (!target) {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: "That team no longer exists.",
+      });
+      return;
+    }
+    if (player.teamId === teamId) {
+      this.sendTeamSyncToPeer(playerId);
+      return;
+    }
+    if (target.memberIds.length >= this.teamConfig.maxTeamSize) {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: `"${target.name}" is already full (max ${this.teamConfig.maxTeamSize}).`,
+      });
+      return;
+    }
+    this.removePlayerFromCurrentTeam(playerId);
+    target.memberIds.push(playerId);
+    player.teamId = teamId;
+    void this.persistSnapshot();
+    this.emitState();
+    this.broadcastTeamSync();
+  }
+
+  private handleLeaveTeam(playerId: string): void {
+    if (!this.teamConfig.enabled || this.phase !== "LOBBY") {
+      this.transport.sendToPeer(playerId, {
+        type: "TEAM_ERROR",
+        message: "Teams are locked once the quiz starts.",
+      });
+      return;
+    }
+    this.removePlayerFromCurrentTeam(playerId);
+    void this.persistSnapshot();
+    this.emitState();
+    this.broadcastTeamSync();
+  }
+
   public async startGame(): Promise<void> {
     if (this.phase !== "LOBBY" || this.bank.questions.length === 0) {
       return;
+    }
+    if (this.teamConfig.enabled && !this.teamConfig.allowSolo) {
+      const hasSoloConnected = Object.values(this.players).some(
+        (p) => p.connected && !p.teamId
+      );
+      if (hasSoloConnected) {
+        return;
+      }
     }
     this.questionIndex = 0;
     if (this.isRaceMode()) {
