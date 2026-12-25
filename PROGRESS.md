@@ -60,7 +60,9 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track C1 | Scale hardening: slim `TEAM_SYNC` (`TeamSummary`) + 200ms debounced batched broadcast, debounced Race snapshots/UI emit + restore reconstruction, Classic 200+ URL-only image guard toggle, top-25 live Race table + **Show all** (`feat/scale-hardening`) | passed & pushed to `origin/dev` | `af8ad69` |
 | Track C2 | Extended load test (`tests/load/load250.ts`) covering **Classic + Race + Teams** (snapshot write count, slim `TEAM_SYNC` byte size) (`feat/capacity-test`) | passed & pushed to `origin/dev` | `9145442` |
 | Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with 500-player Classic + Race + Teams load test verification (`feat/max-players-500`) | passed & pushed to `origin/dev` | `8710d87` |
-| Swarm Harness | Local-only real-browser Edge WebRTC swarm tester (`tests/load/webrtc-swarm.html`, `tests/load/serve-swarm.mjs`) (`feat/webrtc-swarm-harness`) | ready for local testing (merged locally) | pending |
+| Swarm Harness | Local-only real-browser Edge WebRTC swarm tester (`tests/load/webrtc-swarm.html`, `tests/load/serve-swarm.mjs`) (`feat/webrtc-swarm-harness`) | pushed to `origin/dev` | `6b9bace` |
+| Swarm Team Fix | Auto-create/join teams in `webrtc-swarm.html` when Team Mode is enabled (`fix/swarm-team-mode`) | ready & merged locally (not yet pushed to `origin/dev`) | `4afcf5f` |
+| Swarm Visibility | Added `npm run test:swarm`, `README.md` (`dev`-only) section & table row, and stripped `test:swarm` in `promote-master.mjs` (`docs/swarm-visibility`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
