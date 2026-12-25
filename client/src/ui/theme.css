@@ -639,6 +639,25 @@ textarea {
   margin-bottom: 0;
 }
 
+.prompt-with-image-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.prompt-with-image-row .field {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.prompt-with-image-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 42px;
+}
+
 @media (max-width: 720px) {
   .sheet-actions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
