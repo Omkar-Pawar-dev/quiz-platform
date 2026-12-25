@@ -9,6 +9,7 @@ import {
   type QuestionBank,
   createDefaultModeSettings,
   findDuplicateGlobalModeSettings,
+  listQuizModes,
   partitionPresetsByScope,
   validateModeSettings,
 } from "@quiz-platform/shared";
@@ -133,6 +134,7 @@ export function ModeEditor({
     sourcePreset !== null &&
     serializeModeSettings(draft) !== serializeModeSettings(sourcePreset);
 
+  const modes = listQuizModes();
   const classicOpts = getClassicOptions(draft);
 
   const applyAction = (action: PendingModeAction, nextNotice: string | null = null) => {
@@ -394,416 +396,432 @@ export function ModeEditor({
 
   return (
     <EditorLayout title="Mode & Time" sections={sidebarSections}>
-    <div className="card">
-      <div className="editor-header">
-        <div>
-          <h2>Mode &amp; Timing Editor</h2>
-          <p className="editor-subtitle">
-            Configure game mode, timers, intro duration, auto-advance, and late grace window without modifying any question sheet.
-          </p>
+      <div className="card">
+        <div className="editor-header">
+          <div>
+            <h2>Mode &amp; Timing Editor</h2>
+            <p className="editor-subtitle">
+              Configure game mode, timers, intro duration, auto-advance, and late grace window without modifying any question sheet.
+            </p>
+          </div>
         </div>
-      </div>
 
-      {errors.length > 0 && (
-        <div className="banner-error" role="alert">
-          <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {errors.map((err, i) => (
-              <li key={i}>{err}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {notice && <div className="banner-info">{notice}</div>}
+        {errors.length > 0 && (
+          <div className="banner-error" role="alert">
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {errors.map((err, i) => (
+                <li key={i}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {notice && <div className="banner-info">{notice}</div>}
 
-      {scopePrompt && (
-        <div
-          className="card-subtle"
-          role="dialog"
-          aria-label="Mode preset scope options"
-          style={{ marginBottom: 14 }}
-        >
-          {scopePrompt.mode === "scoped-options" ? (
-            <>
-              <strong>Save per-question time overrides for "{activeBank?.title}"?</strong>
-              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
-                This preset includes custom time limits for specific questions. Save it only for this sheet, or also save a global copy with per-question overrides stripped.
-                {scopePrompt.duplicatePreset
-                  ? ` Note: global preset "${scopePrompt.duplicatePreset.name}" already has the same base settings.`
-                  : ""}
-              </p>
-              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => void executeScopedSave("scoped-only")}
-                >
-                  Save for This Sheet Only
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => void executeScopedSave("scoped-and-global")}
-                >
-                  Save for This Sheet + Global Copy (stripped)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setScopePrompt(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <strong>
-                Similar global preset "{scopePrompt.duplicatePreset?.name}" already exists.
-              </strong>
-              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
-                You can reuse the existing global preset or save this as a separate preset anyway.
-              </p>
-              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                {scopePrompt.duplicatePreset && (
+        {scopePrompt && (
+          <div
+            className="card-subtle"
+            role="dialog"
+            aria-label="Mode preset scope options"
+            style={{ marginBottom: 14 }}
+          >
+            {scopePrompt.mode === "scoped-options" ? (
+              <>
+                <strong>Save per-question time overrides for "{activeBank?.title}"?</strong>
+                <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                  This preset includes custom time limits for specific questions. Save it only for this sheet, or also save a global copy with per-question overrides stripped.
+                  {scopePrompt.duplicatePreset
+                    ? ` Note: global preset "${scopePrompt.duplicatePreset.name}" already has the same base settings.`
+                    : ""}
+                </p>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      const target = scopePrompt.duplicatePreset!;
-                      setScopePrompt(null);
-                      applyAction(
-                        { kind: "switch-preset", targetPresetId: target.id },
-                        `Switched to existing global preset "${target.name}".`
-                      );
-                    }}
+                    onClick={() => void executeScopedSave("scoped-only")}
                   >
-                    Use "{scopePrompt.duplicatePreset.name}"
+                    Save for This Sheet Only
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void executeScopedSave("scoped-and-global")}
+                  >
+                    Save for This Sheet + Global Copy (stripped)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setScopePrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <strong>
+                  Similar global preset "{scopePrompt.duplicatePreset?.name}" already exists.
+                </strong>
+                <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                  You can reuse the existing global preset or save this as a separate preset anyway.
+                </p>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  {scopePrompt.duplicatePreset && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        const target = scopePrompt.duplicatePreset!;
+                        setScopePrompt(null);
+                        applyAction(
+                          { kind: "switch-preset", targetPresetId: target.id },
+                          `Switched to existing global preset "${target.name}".`
+                        );
+                      }}
+                    >
+                      Use "{scopePrompt.duplicatePreset.name}"
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => void executeScopedSave("global")}
+                  >
+                    Save Anyway
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setScopePrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {pendingPrompt && (
+          <div className="card-subtle" role="dialog" aria-label="Unsaved mode preset changes" style={{ marginBottom: 14 }}>
+            {pendingPrompt.mode === "saved-dirty" ? (
+              <>
+                <strong>You have unsaved changes to "{sourcePreset?.name ?? "this preset"}".</strong>
+                <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                  Update the existing preset before leaving, or revert your unsaved edits.
+                </p>
+                <div className="row" style={{ gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => void handleUpdateAndContinue()}
+                  >
+                    Update Existing
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => applyAction(pendingPrompt.action, "Reverted unsaved changes.")}
+                  >
+                    Revert Changes
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <strong>Fix validation errors before saving, or discard this draft.</strong>
+                <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() => applyAction(pendingPrompt.action, "Discarded unsaved draft.")}
+                  >
+                    Discard & Continue
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setPendingPrompt(null)}
+                  >
+                    Keep Editing
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        <section id="me-preset-manager" className="card-subtle" style={{ marginBottom: 14 }}>
+          <strong style={{ display: "block", marginBottom: 8 }}>Preset &amp; Mode</strong>
+          <div className="field" style={{ marginBottom: 12 }}>
+            <label htmlFor="mode-preset-select">Saved Presets</label>
+            <div className="preset-selector-row">
+              <select
+                id="mode-preset-select"
+                value={isUnsavedDraft ? draft.id : draftSourceId ?? ""}
+                onChange={(e) => {
+                  void requestGuardedAction({ kind: "switch-preset", targetPresetId: e.target.value });
+                }}
+              >
+                {isUnsavedDraft && (
+                  <option value={draft.id}>
+                    {draft.name.trim() || "Untitled Preset"} (unsaved)
+                  </option>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => void executeScopedSave("global")}
-                >
-                  Save Anyway
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setScopePrompt(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {pendingPrompt && (
-        <div className="card-subtle" role="dialog" aria-label="Unsaved mode preset changes" style={{ marginBottom: 14 }}>
-          {pendingPrompt.mode === "saved-dirty" ? (
-            <>
-              <strong>You have unsaved changes to "{sourcePreset?.name ?? "this preset"}".</strong>
-              <p style={{ margin: "6px 0 10px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
-                Update the existing preset before leaving, or revert your unsaved edits.
-              </p>
-              <div className="row" style={{ gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => void handleUpdateAndContinue()}
-                >
-                  Update Existing
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => applyAction(pendingPrompt.action, "Reverted unsaved changes.")}
-                >
-                  Revert Changes
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setPendingPrompt(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <strong>Fix validation errors before saving, or discard this draft.</strong>
-              <div className="row" style={{ gap: 8, marginTop: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={() => applyAction(pendingPrompt.action, "Discarded unsaved draft.")}
-                >
-                  Discard & Continue
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setPendingPrompt(null)}
-                >
-                  Keep Editing
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      <section id="me-preset-manager" className="card-subtle" style={{ marginBottom: 14 }}>
-        <strong style={{ display: "block", marginBottom: 8 }}>Preset &amp; Mode</strong>
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label htmlFor="mode-preset-select">Saved Presets</label>
-          <div className="preset-selector-row">
-            <select
-              id="mode-preset-select"
-              value={isUnsavedDraft ? draft.id : draftSourceId ?? ""}
-              onChange={(e) => {
-                void requestGuardedAction({ kind: "switch-preset", targetPresetId: e.target.value });
-              }}
-            >
-              {isUnsavedDraft && (
-                <option value={draft.id}>
-                  {draft.name.trim() || "Untitled Preset"} (unsaved)
-                </option>
-              )}
-              {globalPresets.length > 0 && (
-                <optgroup label="Global Presets">
-                  {globalPresets.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {scopedPresets.length > 0 && (
-                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
-                  {scopedPresets.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {visiblePresets.length === 0 && !isUnsavedDraft && (
-                <option value="">No presets</option>
-              )}
-            </select>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void requestGuardedAction({ kind: "new-preset" })}
-            >
-              + New Mode Preset
-            </button>
+                {globalPresets.length > 0 && (
+                  <optgroup label="Global Presets">
+                    {globalPresets.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopedPresets.length > 0 && (
+                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                    {scopedPresets.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {visiblePresets.length === 0 && !isUnsavedDraft && (
+                  <option value="">No presets</option>
+                )}
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void requestGuardedAction({ kind: "new-preset" })}
+              >
+                + New Mode Preset
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div className="two-col-fields" style={{ marginBottom: 12 }}>
-          {CLASSIC_MODE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
-              onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="mode-name">Preset Name</label>
-          <input
-            id="mode-name"
-            type="text"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-          <span className="field-hint">
-            Choose the quiz mode on the Live Stage launch screen when opening a room.
-          </span>
-        </div>
-      </section>
-
-      <section id="me-timers" className="card-subtle" style={{ marginBottom: 14 }}>
-        <strong style={{ display: "block", marginBottom: 10 }}>Timers &amp; Grace</strong>
-        <div className="timers-grid">
-          <div className="field">
-            <label htmlFor="time-limit-sec">Default Time (sec)</label>
-            <input
-              id="time-limit-sec"
-              type="number"
-              min={5}
-              max={300}
-              aria-label="Default Time Limit (5–300 sec)"
-              value={draft.timeLimitSec}
-              onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
-            />
-            <span className="field-hint">5–300 sec per question.</span>
+          <div className="two-col-fields" style={{ marginBottom: 12 }}>
+            {CLASSIC_MODE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
-          <div className="field">
-            <label htmlFor="intro-ms">Question Intro (ms)</label>
-            <input
-              id="intro-ms"
-              type="number"
-              min={0}
-              max={30000}
-              step={500}
-              value={draft.introMs}
-              onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
-            />
-            <span className="field-hint">
-              Preloads images before answers unlock.
-            </span>
-          </div>
-          <div className="field">
-            <label htmlFor="grace-ms">Late Grace (ms)</label>
-            <input
-              id="grace-ms"
-              type="number"
-              min={0}
-              max={10000}
-              step={100}
-              value={draft.lateGraceMs}
-              onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
-            />
-            <span className="field-hint">
-              Buffer for answers right at zero.
-            </span>
-          </div>
-        </div>
-      </section>
 
-      <div id="me-flow" style={{ display: "grid", gap: 10, marginBottom: 14 }}>
-        <div className="card-subtle" style={{ display: "grid", gap: 6 }}>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={Boolean(classicOpts.allowEarlyEnd)}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  options: { ...classicOpts, allowEarlyEnd: e.target.checked },
-                })
-              }
-            />
-            <span>End round early once all connected eligible players answer</span>
-          </label>
-          <span className="field-hint">
-            Skips remaining question time as soon as every connected player has submitted an answer.
-          </span>
-        </div>
-
-        <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
-          <label className="checkbox-row">
-            <input
-              id="auto-advance-toggle"
-              type="checkbox"
-              checked={Boolean(classicOpts.autoAdvance)}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  options: {
-                    ...classicOpts,
-                    autoAdvance: e.target.checked,
-                    autoAdvanceDelaySec:
-                      classicOpts.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC,
-                  },
-                })
-              }
-            />
-            <span>Auto-advance after reveal and leaderboard</span>
-          </label>
-          <span className="field-hint">
-            Automatically moves from Reveal → Leaderboard → Next Question without clicking.
-          </span>
-          {classicOpts.autoAdvance && (
-            <div className="field" style={{ maxWidth: 260, marginBottom: 0 }}>
-              <label htmlFor="auto-advance-delay-sec">
-                Auto-advance delay ({AUTO_ADVANCE_MIN_SEC}–{AUTO_ADVANCE_MAX_SEC} sec)
-              </label>
+          <div className="two-col-fields">
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="mode-name">Preset Name</label>
               <input
-                id="auto-advance-delay-sec"
+                id="mode-name"
+                type="text"
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="mode-id-select">Quiz Mode</label>
+              <select
+                id="mode-id-select"
+                value={draft.modeId}
+                onChange={(e) => setDraft({ ...draft, modeId: e.target.value })}
+              >
+                {modes.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <span className="field-hint">
+                Presets appear on Live Stage under their matching Quiz Mode.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section id="me-timers" className="card-subtle" style={{ marginBottom: 14 }}>
+          <strong style={{ display: "block", marginBottom: 10 }}>Timers &amp; Grace</strong>
+          <div className="timers-grid">
+            <div className="field">
+              <label htmlFor="time-limit-sec">Default Time (sec)</label>
+              <input
+                id="time-limit-sec"
                 type="number"
-                min={AUTO_ADVANCE_MIN_SEC}
-                max={AUTO_ADVANCE_MAX_SEC}
-                value={classicOpts.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC}
+                min={5}
+                max={300}
+                aria-label="Default Time Limit (5–300 sec)"
+                value={draft.timeLimitSec}
+                onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
+              />
+              <span className="field-hint">5–300 sec per question.</span>
+            </div>
+            <div className="field">
+              <label htmlFor="intro-ms">Question Intro (ms)</label>
+              <input
+                id="intro-ms"
+                type="number"
+                min={0}
+                max={30000}
+                step={500}
+                value={draft.introMs}
+                onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
+              />
+              <span className="field-hint">
+                Preloads images before answers unlock.
+              </span>
+            </div>
+            <div className="field">
+              <label htmlFor="grace-ms">Late Grace (ms)</label>
+              <input
+                id="grace-ms"
+                type="number"
+                min={0}
+                max={10000}
+                step={100}
+                value={draft.lateGraceMs}
+                onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
+              />
+              <span className="field-hint">
+                Buffer for answers right at zero.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <div id="me-flow" style={{ display: "grid", gap: 10, marginBottom: 14 }}>
+          <div className="card-subtle" style={{ display: "grid", gap: 6 }}>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={Boolean(classicOpts.allowEarlyEnd)}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    options: { ...classicOpts, allowEarlyEnd: e.target.checked },
+                  })
+                }
+              />
+              <span>End round early once all connected eligible players answer</span>
+            </label>
+            <span className="field-hint">
+              Skips remaining question time as soon as every connected player has submitted an answer.
+            </span>
+          </div>
+
+          <div className="card-subtle" style={{ display: "grid", gap: 8 }}>
+            <label className="checkbox-row">
+              <input
+                id="auto-advance-toggle"
+                type="checkbox"
+                checked={Boolean(classicOpts.autoAdvance)}
                 onChange={(e) =>
                   setDraft({
                     ...draft,
                     options: {
                       ...classicOpts,
-                      autoAdvanceDelaySec: Number(e.target.value),
+                      autoAdvance: e.target.checked,
+                      autoAdvanceDelaySec:
+                        classicOpts.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC,
                     },
                   })
                 }
               />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {activeBank && activeBank.questions.length > 0 && (
-        <div id="me-per-question" className="card-subtle" style={{ marginBottom: 14 }}>
-          <strong>Per-Question Time Overrides ({activeBank.title})</strong>
-          <div style={{ marginTop: 8 }}>
-            <table className="overrides-table">
-              <colgroup>
-                <col style={{ width: "65%" }} />
-                <col style={{ width: "35%" }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>Question</th>
-                  <th>Time (sec)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeBank.questions.map((q, idx) => (
-                  <tr key={q.id}>
-                    <td>
-                      #{idx + 1}: {q.prompt.slice(0, 60) || "(Untitled)"}
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min={5}
-                        max={300}
-                        aria-label={`Q${idx + 1} time limit override`}
-                        placeholder={String(draft.timeLimitSec)}
-                        value={draft.perQuestionTimeLimitSec[q.id] ?? ""}
-                        onChange={(e) => {
-                          const nextPerQ = { ...draft.perQuestionTimeLimitSec };
-                          if (e.target.value === "") {
-                            delete nextPerQ[q.id];
-                          } else {
-                            nextPerQ[q.id] = Number(e.target.value);
-                          }
-                          setDraft({ ...draft, perQuestionTimeLimitSec: nextPerQ });
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              <span>Auto-advance after reveal and leaderboard</span>
+            </label>
+            <span className="field-hint">
+              Automatically moves from Reveal → Leaderboard → Next Question without clicking.
+            </span>
+            {classicOpts.autoAdvance && (
+              <div className="field" style={{ maxWidth: 260, marginBottom: 0 }}>
+                <label htmlFor="auto-advance-delay-sec">
+                  Auto-advance delay ({AUTO_ADVANCE_MIN_SEC}–{AUTO_ADVANCE_MAX_SEC} sec)
+                </label>
+                <input
+                  id="auto-advance-delay-sec"
+                  type="number"
+                  min={AUTO_ADVANCE_MIN_SEC}
+                  max={AUTO_ADVANCE_MAX_SEC}
+                  value={classicOpts.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      options: {
+                        ...classicOpts,
+                        autoAdvanceDelaySec: Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </div>
+            )}
           </div>
         </div>
-      )}
 
-      <div id="me-actions" className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
-        <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
-          Save Mode Settings
-        </button>
+        {activeBank && activeBank.questions.length > 0 && (
+          <div id="me-per-question" className="card-subtle" style={{ marginBottom: 14 }}>
+            <strong>Per-Question Time Overrides ({activeBank.title})</strong>
+            <div style={{ marginTop: 8 }}>
+              <table className="overrides-table">
+                <colgroup>
+                  <col style={{ width: "65%" }} />
+                  <col style={{ width: "35%" }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>Question</th>
+                    <th>Time (sec)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeBank.questions.map((q, idx) => (
+                    <tr key={q.id}>
+                      <td>
+                        #{idx + 1}: {q.prompt.slice(0, 60) || "(Untitled)"}
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min={5}
+                          max={300}
+                          aria-label={`Q${idx + 1} time limit override`}
+                          placeholder={String(draft.timeLimitSec)}
+                          value={draft.perQuestionTimeLimitSec[q.id] ?? ""}
+                          onChange={(e) => {
+                            const nextPerQ = { ...draft.perQuestionTimeLimitSec };
+                            if (e.target.value === "") {
+                              delete nextPerQ[q.id];
+                            } else {
+                              nextPerQ[q.id] = Number(e.target.value);
+                            }
+                            setDraft({ ...draft, perQuestionTimeLimitSec: nextPerQ });
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        <div id="me-actions" className="editor-footer-bar" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-primary" onClick={() => void handleSave()}>
+            Save Mode Settings
+          </button>
+        </div>
       </div>
-    </div>
     </EditorLayout>
   );
 }
