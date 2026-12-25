@@ -1,4 +1,4 @@
-import { buildQuestionReveal, rankLeaderboard } from "./scoring.js";
+import { buildQuestionReveal, rankLeaderboard, rankTeamLeaderboard } from "./scoring.js";
 import {
   SCHEMA_VERSION,
   type AnswerPayload,
@@ -10,6 +10,8 @@ import {
   type ReportContestantSummary,
   type ReportQuestionSummary,
   type SessionReport,
+  type TeamConfig,
+  type TeamRecord,
 } from "./types.js";
 
 const FORMULA_PREFIX_RE = /^[=+\-@]/;
@@ -105,9 +107,19 @@ export function buildSessionReport(params: {
   players: PlayerRecord[];
   createdAtMs: number;
   finishedAtMs: number;
+  teamConfig?: TeamConfig;
+  teams?: TeamRecord[];
 }): SessionReport {
   const ranked = rankLeaderboard(params.players);
   const playerById = new Map(params.players.map((p) => [p.playerId, p]));
+  const teamNameById = new Map(
+    (params.teams ?? []).map((t) => [t.teamId, t.name])
+  );
+  const hasTeams = Boolean(params.teamConfig?.enabled && params.teams && params.teams.length > 0);
+  const rankedTeams =
+    hasTeams && params.teams
+      ? rankTeamLeaderboard(params.teams, params.players)
+      : undefined;
 
   const contestants: ReportContestantSummary[] = ranked.map((entry) => {
     const player = playerById.get(entry.playerId)!;
@@ -148,10 +160,13 @@ export function buildSessionReport(params: {
       });
     }
 
+    const teamName =
+      hasTeams && player.teamId ? teamNameById.get(player.teamId) : undefined;
     return {
       rank: entry.rank,
       playerId: player.playerId,
       nickname: player.nickname,
+      ...(teamName ? { teamName } : {}),
       totalScore: player.score,
       correctCount: player.correctCount,
       unansweredCount,
@@ -193,6 +208,8 @@ export function buildSessionReport(params: {
     modeId: params.modeId,
     createdAtMs: params.createdAtMs,
     finishedAtMs: params.finishedAtMs,
+    ...(params.teamConfig?.enabled ? { teamConfig: params.teamConfig } : {}),
+    ...(rankedTeams ? { teams: rankedTeams } : {}),
     contestants,
     questionSummaries,
   };
@@ -209,9 +226,11 @@ export function exportSessionReportToCsv(
   report: SessionReport,
   filterPlayerId?: string
 ): string {
+  const includeTeam = Boolean(report.teamConfig?.enabled);
   const headers = [
     "Rank",
     "Nickname",
+    ...(includeTeam ? ["Team"] : []),
     "Player ID",
     "Question #",
     "Prompt",
@@ -239,6 +258,7 @@ export function exportSessionReportToCsv(
         [
           contestant.rank,
           contestant.nickname,
+          ...(includeTeam ? [contestant.teamName ?? "Solo"] : []),
           contestant.playerId,
           idx + 1,
           row.prompt,

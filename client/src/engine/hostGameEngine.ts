@@ -1143,6 +1143,8 @@ export class HostGameEngine {
       players: playerList,
       createdAtMs: this.createdAtMs,
       finishedAtMs: this.nowFn(),
+      teamConfig: this.teamConfig,
+      teams: Object.values(this.teams),
     });
     this.lastReport = report;
     await this.db.saveReport(report);
@@ -1452,6 +1454,8 @@ export class HostGameEngine {
       players: playerList,
       createdAtMs: this.createdAtMs,
       finishedAtMs: this.nowFn(),
+      teamConfig: this.teamConfig,
+      teams: Object.values(this.teams),
     });
     this.lastReport = report;
     await this.db.saveReport(report);
