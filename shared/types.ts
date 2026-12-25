@@ -6,6 +6,7 @@ export type GamePhase =
   | "QUESTION_ACTIVE"
   | "QUESTION_REVEAL"
   | "LEADERBOARD"
+  | "RACE_ACTIVE"
   | "PODIUM";
 
 export type QuestionType =
@@ -209,6 +210,15 @@ export interface ClassicModeOptions {
   autoAdvanceDelaySec?: number;
 }
 
+export interface RaceModeOptions {
+  totalTimeLimitSec: number;
+}
+
+export interface RacePlayerProgress {
+  currentQuestionIndex: number;
+  finishedAtMs: number | null;
+}
+
 export interface ModeSettings<S = ClassicModeOptions> {
   id: string;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -250,6 +260,7 @@ export interface PlayerRecord {
   correctCount: number;
   fffWins: number;
   totalCorrectTimeMs: number;
+  finishedAtMs?: number | null;
   outcomes: Record<string, GradedQuestionOutcome>;
 }
 
@@ -327,6 +338,7 @@ export interface HostSessionSnapshot {
   playerTokens: Record<string, string>;
   answersByQuestionId: Record<string, Record<string, SubmissionRecord>>;
   gradedQuestionIds: string[];
+  playerProgress?: Record<string, RacePlayerProgress>;
   createdAtMs: number;
   updatedAtMs: number;
 }

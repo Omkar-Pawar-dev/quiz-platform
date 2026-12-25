@@ -11,11 +11,13 @@ import {
   type Question,
   type QuestionBank,
   type QuestionReveal,
+  type RacePlayerProgress,
   type RoundState,
   type ScoringProfile,
   type SessionReport,
   type SubmissionRecord,
   AUTO_ADVANCE_DEFAULT_SEC,
+  RACE_TOTAL_TIME_DEFAULT_SEC,
   buildLeaderboardSync,
   buildPlayerScopedReport,
   buildQuestionReveal,
@@ -24,8 +26,10 @@ import {
   computeQuestionEndsAtMs,
   generateSecureToken,
   getQuizMode,
+  raceMode,
   rankLeaderboard,
   resolveQuestionScoring,
+  scoreRaceSession,
   shuffleOrderingItems,
   toPublicQuestion,
 } from "@quiz-platform/shared";
@@ -81,6 +85,8 @@ export interface HostEngineStateView {
   shareFullReport: boolean;
   autoAdvance: boolean;
   autoAdvanceDelaySec: number;
+  playerProgress: Record<string, RacePlayerProgress>;
+  raceFinishedCount: number;
 }
 
 function cloneFrozen<T>(val: T): T {
@@ -108,6 +114,7 @@ export class HostGameEngine {
   private playerTokens: Record<string, string> = {};
   private answersByQuestionId: Record<string, Record<string, SubmissionRecord>> = {};
   private gradedQuestionIds = new Set<string>();
+  private playerProgress: Record<string, RacePlayerProgress> = {};
   private revealsByQuestionId: Record<string, QuestionReveal> = {};
   private assetReadyByAssetId: Record<string, Set<string>> = {};
   private createdAtMs: number;
@@ -169,6 +176,7 @@ export class HostGameEngine {
     engine.playerTokens = cloneFrozen(snapshot.playerTokens);
     engine.answersByQuestionId = cloneFrozen(snapshot.answersByQuestionId);
     engine.gradedQuestionIds = new Set(snapshot.gradedQuestionIds);
+    engine.playerProgress = snapshot.playerProgress ? cloneFrozen(snapshot.playerProgress) : {};
     engine.createdAtMs = snapshot.createdAtMs;
     engine.updatedAtMs = snapshot.updatedAtMs;
 
@@ -190,6 +198,14 @@ export class HostGameEngine {
         await engine.finishActiveQuestion();
       } else {
         engine.armRoundTimer(hardDeadline - now);
+      }
+    } else if (engine.phase === "RACE_ACTIVE" && engine.questionEndsAtMs !== null) {
+      const hardDeadline = engine.questionEndsAtMs + engine.modeSettings.lateGraceMs;
+      const now = engine.nowFn();
+      if (now >= hardDeadline) {
+        await engine.finishRace();
+      } else {
+        engine.armRaceTimer(hardDeadline - now);
       }
     } else if (engine.phase === "QUESTION_INTRO") {
       engine.beginQuestionIntroTimers();
@@ -252,7 +268,18 @@ export class HostGameEngine {
       shareFullReport: this.shareFullReport,
       autoAdvance: validatedModeOptions?.autoAdvance ?? false,
       autoAdvanceDelaySec: validatedModeOptions?.autoAdvanceDelaySec ?? AUTO_ADVANCE_DEFAULT_SEC,
+      playerProgress: cloneFrozen(this.playerProgress),
+      raceFinishedCount: Object.values(this.playerProgress).filter((p) => p.finishedAtMs !== null).length,
     };
+  }
+
+  private isRaceMode(): boolean {
+    return this.modeSettings.modeId === raceMode.id;
+  }
+
+  private getRaceTotalTimeSec(): number {
+    const validated = raceMode.validateSettings(this.modeSettings.options ?? {});
+    return validated?.totalTimeLimitSec ?? this.modeSettings.timeLimitSec ?? RACE_TOTAL_TIME_DEFAULT_SEC;
   }
 
   public setShareFullReport(enabled: boolean): void {
@@ -313,6 +340,7 @@ export class HostGameEngine {
       playerTokens: this.playerTokens,
       answersByQuestionId: this.answersByQuestionId,
       gradedQuestionIds: Array.from(this.gradedQuestionIds),
+      playerProgress: this.playerProgress,
       createdAtMs: this.createdAtMs,
       updatedAtMs: this.nowFn(),
     };
@@ -330,7 +358,7 @@ export class HostGameEngine {
         playerId,
         nickname,
         connected: true,
-        joinQuestionIndex: this.questionIndex,
+        joinQuestionIndex: this.isRaceMode() ? 0 : this.questionIndex,
         score: 0,
         correctCount: 0,
         fffWins: 0,
@@ -340,8 +368,18 @@ export class HostGameEngine {
     } else {
       existing.connected = true;
     }
+    if (this.phase === "RACE_ACTIVE" && !this.playerProgress[playerId]) {
+      this.playerProgress[playerId] = {
+        currentQuestionIndex: 0,
+        finishedAtMs: null,
+      };
+    }
     this.emitState();
     void this.persistSnapshot();
+
+    if (this.phase === "RACE_ACTIVE") {
+      return;
+    }
 
     // Pre-warm asset for current or upcoming question for this peer
     const preloadQuestion =
@@ -430,6 +468,38 @@ export class HostGameEngine {
       case "PLAYER_HELLO": {
         const player = this.players[playerId];
         if (!player) return;
+
+        if (this.phase === "RACE_ACTIVE") {
+          const progress =
+            this.playerProgress[playerId] ?? { currentQuestionIndex: 0, finishedAtMs: null };
+          this.playerProgress[playerId] = progress;
+          const raceFinished =
+            progress.finishedAtMs !== null ||
+            progress.currentQuestionIndex >= this.bank.questions.length;
+          const playerQ = raceFinished
+            ? null
+            : this.bank.questions[progress.currentQuestionIndex] ?? null;
+          this.transport.sendToPeer(playerId, {
+            type: "WELCOME_SYNC",
+            hostNowMs: this.nowFn(),
+            sessionId: this.sessionId,
+            modeId: this.modeSettings.modeId,
+            phase: "RACE_ACTIVE",
+            questionIndex: progress.currentQuestionIndex,
+            totalQuestions: this.bank.questions.length,
+            questionStartedAtMs: this.questionStartedAtMs,
+            questionEndsAtMs: this.questionEndsAtMs,
+            publicQuestion: playerQ ? this.buildPublicQuestionFor(playerQ) : null,
+            alreadyAnswered: raceFinished,
+            score: player.score,
+            lastOutcome: null,
+            reveal: null,
+            leaderboard: null,
+            raceFinished,
+          });
+          break;
+        }
+
         const currentQ = this.bank.questions[this.questionIndex] ?? null;
         const submissions = currentQ ? this.answersByQuestionId[currentQ.id] ?? {} : {};
         const alreadyAnswered = Boolean(submissions[playerId]);
@@ -521,6 +591,10 @@ export class HostGameEngine {
     questionId: string,
     payload: AnswerPayload
   ): Promise<void> {
+    if (this.isRaceMode()) {
+      await this.handleRaceSubmitAnswer(playerId, questionId, payload);
+      return;
+    }
     const currentQ = this.bank.questions[this.questionIndex];
     const now = this.nowFn();
     if (
@@ -649,6 +723,12 @@ export class HostGameEngine {
       this.nowFn() >= this.questionEndsAtMs + this.modeSettings.lateGraceMs
     ) {
       await this.finishActiveQuestion();
+    } else if (
+      this.phase === "RACE_ACTIVE" &&
+      this.questionEndsAtMs !== null &&
+      this.nowFn() >= this.questionEndsAtMs + this.modeSettings.lateGraceMs
+    ) {
+      await this.finishRace();
     }
   }
 
@@ -657,7 +737,256 @@ export class HostGameEngine {
       return;
     }
     this.questionIndex = 0;
+    if (this.isRaceMode()) {
+      await this.startRace();
+      return;
+    }
     await this.enterQuestionIntro();
+  }
+
+  private async startRace(): Promise<void> {
+    this.clearRoundTimers();
+    const now = this.nowFn();
+    const totalTimeSec = this.getRaceTotalTimeSec();
+    this.phase = "RACE_ACTIVE";
+    this.questionIndex = 0;
+    this.introStartedAtMs = null;
+    this.questionStartedAtMs = now;
+    this.questionEndsAtMs = computeQuestionEndsAtMs(now, totalTimeSec);
+    this.playerProgress = {};
+
+    for (const player of Object.values(this.players)) {
+      this.playerProgress[player.playerId] = {
+        currentQuestionIndex: 0,
+        finishedAtMs: null,
+      };
+    }
+
+    const firstQ = this.bank.questions[0];
+    if (!firstQ) return;
+    if (!this.answersByQuestionId[firstQ.id]) {
+      this.answersByQuestionId[firstQ.id] = {};
+    }
+    const publicQuestion = this.buildPublicQuestionFor(firstQ);
+
+    await this.persistSnapshot();
+    this.emitState();
+    this.armRaceTimer(totalTimeSec * 1000 + this.modeSettings.lateGraceMs);
+
+    const connectedIds = Object.values(this.players)
+      .filter((p) => p.connected)
+      .map((p) => p.playerId);
+
+    await this.transport.broadcastBatched(connectedIds, () => ({
+      type: "QUESTION_START",
+      hostNowMs: this.nowFn(),
+      modeId: this.modeSettings.modeId,
+      questionIndex: 0,
+      totalQuestions: this.bank.questions.length,
+      questionStartedAtMs: this.questionStartedAtMs!,
+      questionEndsAtMs: this.questionEndsAtMs!,
+      publicQuestion,
+    }));
+  }
+
+  private armRaceTimer(delayMs: number): void {
+    if (this.roundTimer !== null) {
+      clearTimeout(this.roundTimer);
+    }
+    this.roundTimer = setTimeout(() => {
+      this.roundTimer = null;
+      void this.finishRace();
+    }, Math.max(0, delayMs));
+  }
+
+  private async handleRaceSubmitAnswer(
+    playerId: string,
+    questionId: string,
+    payload: AnswerPayload
+  ): Promise<void> {
+    const now = this.nowFn();
+    if (
+      this.phase !== "RACE_ACTIVE" ||
+      this.questionStartedAtMs === null ||
+      this.questionEndsAtMs === null
+    ) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    if (now > this.questionEndsAtMs + this.modeSettings.lateGraceMs) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      await this.finishRace();
+      return;
+    }
+
+    const player = this.players[playerId];
+    if (!player || !player.connected) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    const progress =
+      this.playerProgress[playerId] ?? { currentQuestionIndex: 0, finishedAtMs: null };
+    this.playerProgress[playerId] = progress;
+
+    if (progress.finishedAtMs !== null) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "DUPLICATE",
+        raceFinished: true,
+      });
+      return;
+    }
+
+    const expectedQ = this.bank.questions[progress.currentQuestionIndex];
+    if (!expectedQ || expectedQ.id !== questionId) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "QUESTION_CLOSED",
+      });
+      return;
+    }
+
+    let submissions = this.answersByQuestionId[questionId];
+    if (!submissions) {
+      submissions = {};
+      this.answersByQuestionId[questionId] = submissions;
+    }
+    if (submissions[playerId]) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "DUPLICATE",
+      });
+      return;
+    }
+
+    if (!this.validateSubmissionMatchesQuestion(expectedQ, payload)) {
+      this.transport.sendToPeer(playerId, {
+        type: "ANSWER_ACK",
+        questionId,
+        accepted: false,
+        code: "INVALID_PAYLOAD",
+      });
+      return;
+    }
+
+    const submission: SubmissionRecord = {
+      playerId,
+      questionId,
+      payload,
+      receivedAtMs: now,
+    };
+
+    // Persist accepted answer to IndexedDB BEFORE acknowledging
+    await this.db.saveAnswer(this.sessionId, submission);
+    submissions[playerId] = submission;
+
+    const nextIndex = progress.currentQuestionIndex + 1;
+    progress.currentQuestionIndex = nextIndex;
+    const finished = nextIndex >= this.bank.questions.length;
+    if (finished) {
+      progress.finishedAtMs = now;
+    }
+    const nextQ = finished ? null : this.bank.questions[nextIndex] ?? null;
+
+    this.transport.sendToPeer(playerId, {
+      type: "ANSWER_ACK",
+      questionId,
+      accepted: true,
+      code: "ACCEPTED",
+      nextQuestionIndex: nextIndex,
+      nextPublicQuestion: nextQ ? this.buildPublicQuestionFor(nextQ) : null,
+      raceFinished: finished,
+    });
+
+    await this.persistSnapshot();
+    this.emitState();
+
+    const connected = Object.values(this.players).filter((p) => p.connected);
+    if (
+      connected.length > 0 &&
+      connected.every((p) => this.playerProgress[p.playerId]?.finishedAtMs !== null)
+    ) {
+      await this.finishRace();
+    }
+  }
+
+  public async endRaceEarly(): Promise<void> {
+    if (this.phase !== "RACE_ACTIVE") return;
+    await this.finishRace();
+  }
+
+  private async finishRace(): Promise<void> {
+    if (this.phase !== "RACE_ACTIVE" || this.disposed) return;
+    this.clearRoundTimers();
+
+    const startedAtMs = this.questionStartedAtMs ?? this.nowFn();
+    const durationMs = this.getRaceTotalTimeSec() * 1000;
+    const scoredPlayers = scoreRaceSession({
+      bank: this.bank,
+      players: Object.values(this.players),
+      answersByQuestionId: this.answersByQuestionId,
+      playerProgress: this.playerProgress,
+      startedAtMs,
+      durationMs,
+      scoringProfile: this.scoringProfile,
+    });
+
+    const nextPlayersMap: Record<string, PlayerRecord> = {};
+    for (const p of scoredPlayers) {
+      nextPlayersMap[p.playerId] = p;
+    }
+    this.players = nextPlayersMap;
+
+    this.phase = "PODIUM";
+    const playerList = Object.values(this.players);
+    const report = buildSessionReport({
+      sessionId: this.sessionId,
+      bank: this.bank,
+      modeId: this.modeSettings.modeId,
+      players: playerList,
+      createdAtMs: this.createdAtMs,
+      finishedAtMs: this.nowFn(),
+    });
+    this.lastReport = report;
+    await this.db.saveReport(report);
+    await this.persistSnapshot();
+    this.emitState();
+
+    const connectedIds = playerList.filter((p) => p.connected).map((p) => p.playerId);
+    await this.transport.broadcastBatched(connectedIds, (pid) => {
+      const sync = buildLeaderboardSync(playerList, pid);
+      return {
+        type: "GAME_OVER",
+        hostNowMs: this.nowFn(),
+        top: sync.top,
+        self: sync.self,
+      };
+    });
+
+    await this.sendReportToConnectedPlayers(report);
   }
 
   private clearRoundTimers(): void {
@@ -1005,6 +1334,7 @@ export class HostGameEngine {
     this.questionEndsAtMs = null;
     this.answersByQuestionId = {};
     this.gradedQuestionIds.clear();
+    this.playerProgress = {};
     this.revealsByQuestionId = {};
     this.orderingShuffles = {};
     this.createdAtMs = this.nowFn();
@@ -1015,6 +1345,7 @@ export class HostGameEngine {
       player.fffWins = 0;
       player.totalCorrectTimeMs = 0;
       player.joinQuestionIndex = 0;
+      player.finishedAtMs = null;
       player.outcomes = {};
     }
 

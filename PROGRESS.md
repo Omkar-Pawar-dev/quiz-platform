@@ -51,8 +51,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
 | Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & pushed to `origin/dev` | `26028d8` |
 | Track B1 | Live Stage mode selector on room launch screen (`feat/live-mode-selector`) | passed & pushed to `origin/dev` | `5fd183c` |
-| Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard, per-player progress & end-of-race finish-time scoring | pending | — |
+| Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & merged locally (not yet pushed to `origin/dev`) | `3c9debb` |
+| Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard helper, per-player progress & end-of-race finish-time scoring (`feat/race-engine`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) | pending | — |
 | Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) | pending | — |
 | Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support | pending | — |
@@ -319,6 +319,18 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **Mode Editor (`client/src/ui/host/ModeEditor.tsx`):** Removed the redundant **Quiz Mode** dropdown (`#mode-id-select`) and added a short `.field-hint` directing hosts to choose the quiz mode on the Live Stage launch screen.
 - **Docs & Tests:** Updated `USER_FLOWS.md` and `client/src/App.test.tsx`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 61 tests: 7 `shared` / 24, 3 `signaling-server` / 6, 11 `client` / 31); `npm run build` passed.
+
+### Track B2 — Race to Finish Engine & Total-Quiz Timer (`feat/race-engine`, Passed Locally)
+- **Shared Race mode (`shared/types.ts`, `shared/modes/race.ts`, `shared/modes/registry.ts`, `shared/index.ts`):**
+  - Added `"RACE_ACTIVE"` phase, `RaceModeOptions` (`totalTimeLimitSec`), `RacePlayerProgress` (`currentQuestionIndex`, `finishedAtMs`), and optional `finishedAtMs?` / `playerProgress?` fields for IndexedDB backwards-compatibility.
+  - Exported `raceMode`, `RACE_MODE_PRESETS`, `createDefaultRaceModeSettings()`, `findRaceLocalImageQuestions()`, and `scoreRaceSession()` (end-of-quiz finish-time speed bonus scaled by `correctCount / totalQuestions`, no live FFF, unfinished questions marked `UNANSWERED`).
+  - Registered `raceMode` and updated `validateModeSettings()` to allow `10–3600s` total quiz duration for `race`.
+- **Protocol (`shared/protocol.ts`):** Added `"RACE_ACTIVE"` to `GAME_PHASE_SET`, optional `raceFinished` on `WELCOME_SYNC`, and optional `nextQuestionIndex` / `nextPublicQuestion` / `raceFinished` on `ANSWER_ACK` with runtime validation.
+- **Engines (`client/src/engine/hostGameEngine.ts`, `client/src/engine/playerStateStore.ts`):**
+  - Added explicit `modeId === "race"` branch with global `questionEndsAtMs`, per-player progress tracking, immediate self-paced next-question delivery inside `ANSWER_ACK`, mid-race `WELCOME_SYNC` recovery, `endRaceEarly()`, and automatic completion when all connected players finish or the global timer expires.
+  - Skipped Classic's `QUESTION_INTRO` / `ASSET_READY` preload gate during Race mode.
+- **Tests & Docs:** Added `shared/modes/race.test.ts` and extended `client/src/engine/hostGameEngine.test.ts` and `client/src/engine/playerStateStore.test.ts`. Updated `USER_FLOWS.md`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 65 tests: 8 `shared` / 26, 3 `signaling-server` / 6, 11 `client` / 33); `npm run build` passed.
 
 ## Planned Future Tracks (Not Yet Implemented)
 

@@ -39,6 +39,7 @@ const GAME_PHASE_SET = new Set<string>([
   "QUESTION_ACTIVE",
   "QUESTION_REVEAL",
   "LEADERBOARD",
+  "RACE_ACTIVE",
   "PODIUM",
 ]);
 const QUESTION_TYPE_SET = new Set<string>([
@@ -148,6 +149,7 @@ export type DataChannelMessage =
       lastOutcome: GradedQuestionOutcome | null;
       reveal: QuestionReveal | null;
       leaderboard: LeaderboardSyncPayload | null;
+      raceFinished?: boolean;
     }
   | {
       type: "QUESTION_INTRO_MSG";
@@ -183,6 +185,9 @@ export type DataChannelMessage =
       questionId: string;
       accepted: boolean;
       code: AnswerAckCode;
+      nextQuestionIndex?: number;
+      nextPublicQuestion?: PublicQuestion | null;
+      raceFinished?: boolean;
     }
   | {
       type: "QUESTION_END";
@@ -1041,6 +1046,9 @@ export function validateDataChannelMessage(input: unknown): DataChannelMessage |
         }
         leaderboard = { top, self };
       }
+      if (input.raceFinished !== undefined && typeof input.raceFinished !== "boolean") {
+        return null;
+      }
       return {
         type: "WELCOME_SYNC",
         hostNowMs: input.hostNowMs,
@@ -1057,6 +1065,7 @@ export function validateDataChannelMessage(input: unknown): DataChannelMessage |
         lastOutcome,
         reveal,
         leaderboard,
+        ...(input.raceFinished !== undefined ? { raceFinished: input.raceFinished } : {}),
       };
     }
     case "QUESTION_INTRO_MSG": {
@@ -1152,11 +1161,32 @@ export function validateDataChannelMessage(input: unknown): DataChannelMessage |
       ) {
         return null;
       }
+      if (input.nextQuestionIndex !== undefined && !isNonNegativeInt(input.nextQuestionIndex)) {
+        return null;
+      }
+      let nextPublicQuestion: PublicQuestion | null | undefined;
+      if (input.nextPublicQuestion !== undefined) {
+        if (input.nextPublicQuestion === null) {
+          nextPublicQuestion = null;
+        } else {
+          const validated = validatePublicQuestion(input.nextPublicQuestion);
+          if (!validated) {
+            return null;
+          }
+          nextPublicQuestion = validated;
+        }
+      }
+      if (input.raceFinished !== undefined && typeof input.raceFinished !== "boolean") {
+        return null;
+      }
       return {
         type: "ANSWER_ACK",
         questionId: input.questionId,
         accepted: input.accepted,
         code: input.code as AnswerAckCode,
+        ...(input.nextQuestionIndex !== undefined ? { nextQuestionIndex: input.nextQuestionIndex } : {}),
+        ...(nextPublicQuestion !== undefined ? { nextPublicQuestion } : {}),
+        ...(input.raceFinished !== undefined ? { raceFinished: input.raceFinished } : {}),
       };
     }
     case "QUESTION_END": {
