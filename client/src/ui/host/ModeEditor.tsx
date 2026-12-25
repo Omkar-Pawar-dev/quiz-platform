@@ -9,7 +9,6 @@ import {
   type QuestionBank,
   createDefaultModeSettings,
   findDuplicateGlobalModeSettings,
-  listQuizModes,
   partitionPresetsByScope,
   validateModeSettings,
 } from "@quiz-platform/shared";
@@ -134,7 +133,6 @@ export function ModeEditor({
     sourcePreset !== null &&
     serializeModeSettings(draft) !== serializeModeSettings(sourcePreset);
 
-  const modes = listQuizModes();
   const classicOpts = getClassicOptions(draft);
 
   const applyAction = (action: PendingModeAction, nextNotice: string | null = null) => {
@@ -620,30 +618,17 @@ export function ModeEditor({
           ))}
         </div>
 
-        <div className="two-col-fields">
-          <div className="field">
-            <label htmlFor="mode-name">Preset Name</label>
-            <input
-              id="mode-name"
-              type="text"
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="mode-id-select">Quiz Mode</label>
-            <select
-              id="mode-id-select"
-              value={draft.modeId}
-              onChange={(e) => setDraft({ ...draft, modeId: e.target.value })}
-            >
-              {modes.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="mode-name">Preset Name</label>
+          <input
+            id="mode-name"
+            type="text"
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          <span className="field-hint">
+            Choose the quiz mode on the Live Stage launch screen when opening a room.
+          </span>
         </div>
       </section>
 
