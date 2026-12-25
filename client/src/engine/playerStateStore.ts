@@ -11,6 +11,8 @@ import {
   type QuestionReveal,
   type QuestionType,
   type SessionReport,
+  type TeamConfig,
+  type TeamRecord,
   computeRemainingMs,
   hasDangerousKeys,
   isPlainObject,
@@ -48,6 +50,11 @@ export interface PlayerStateSnapshot {
   leaderboardTop: LeaderboardEntry[];
   leaderboardSelf: LeaderboardEntry | null;
   isFinalLeaderboard: boolean;
+  raceFinished: boolean;
+  teamConfig: TeamConfig | null;
+  teams: TeamRecord[];
+  selfTeamId: string | null;
+  teamError: string | null;
   assetUrls: Record<string, string>;
   report: SessionReport | null;
 }
@@ -79,6 +86,11 @@ export class PlayerStateStore {
     leaderboardTop: [],
     leaderboardSelf: null,
     isFinalLeaderboard: false,
+    raceFinished: false,
+    teamConfig: null,
+    teams: [],
+    selfTeamId: null,
+    teamError: null,
     assetUrls: {},
     report: null,
   };
@@ -129,10 +141,10 @@ export class PlayerStateStore {
     switch (msg.type) {
       case "WELCOME_SYNC": {
         const currentQId = msg.publicQuestion?.id ?? null;
+        const raceFinished = msg.phase === "RACE_ACTIVE" ? Boolean(msg.raceFinished) : false;
         const shouldStayLocked =
-          msg.phase === "QUESTION_ACTIVE" &&
-          msg.alreadyAnswered &&
-          currentQId !== null;
+          (msg.phase === "QUESTION_ACTIVE" && msg.alreadyAnswered && currentQId !== null) ||
+          (msg.phase === "RACE_ACTIVE" && raceFinished);
         this.state = {
           ...this.state,
           sessionId: msg.sessionId,
@@ -154,6 +166,7 @@ export class PlayerStateStore {
           leaderboardTop: msg.leaderboard?.top ?? this.state.leaderboardTop,
           leaderboardSelf: msg.leaderboard?.self ?? this.state.leaderboardSelf,
           isFinalLeaderboard: msg.phase === "PODIUM",
+          raceFinished,
         };
         this.emit();
         break;
@@ -191,10 +204,11 @@ export class PlayerStateStore {
 
       case "QUESTION_START": {
         const sameQuestion = this.state.publicQuestion?.id === msg.publicQuestion.id;
+        const isRace = msg.modeId === "race";
         this.state = {
           ...this.state,
           modeId: msg.modeId,
-          phase: "QUESTION_ACTIVE",
+          phase: isRace ? "RACE_ACTIVE" : "QUESTION_ACTIVE",
           questionIndex: msg.questionIndex,
           totalQuestions: msg.totalQuestions,
           questionStartedAtMs: msg.questionStartedAtMs,
@@ -205,12 +219,56 @@ export class PlayerStateStore {
           lastAck: sameQuestion ? this.state.lastAck : null,
           lastOutcome: null,
           reveal: null,
+          raceFinished: false,
         };
         this.emit();
         break;
       }
 
       case "ANSWER_ACK": {
+        if (this.state.phase === "RACE_ACTIVE" && msg.accepted) {
+          if (msg.raceFinished) {
+            this.state = {
+              ...this.state,
+              publicQuestion: null,
+              pendingQuestionId: null,
+              locked: true,
+              raceFinished: true,
+              lastAck: {
+                questionId: msg.questionId,
+                accepted: msg.accepted,
+                code: msg.code,
+              },
+            };
+          } else if (msg.nextPublicQuestion) {
+            this.state = {
+              ...this.state,
+              questionIndex: msg.nextQuestionIndex ?? this.state.questionIndex + 1,
+              publicQuestion: msg.nextPublicQuestion,
+              pendingQuestionId: null,
+              locked: false,
+              raceFinished: false,
+              lastAck: {
+                questionId: msg.questionId,
+                accepted: msg.accepted,
+                code: msg.code,
+              },
+            };
+          } else {
+            this.state = {
+              ...this.state,
+              pendingQuestionId: null,
+              locked: true,
+              lastAck: {
+                questionId: msg.questionId,
+                accepted: msg.accepted,
+                code: msg.code,
+              },
+            };
+          }
+          this.emit();
+          break;
+        }
         const keepLocked = msg.accepted || msg.code === "DUPLICATE" || msg.code === "QUESTION_CLOSED";
         this.state = {
           ...this.state,
@@ -258,6 +316,27 @@ export class PlayerStateStore {
           leaderboardTop: msg.top,
           leaderboardSelf: msg.self,
           isFinalLeaderboard: true,
+        };
+        this.emit();
+        break;
+      }
+
+      case "TEAM_SYNC": {
+        this.state = {
+          ...this.state,
+          teamConfig: msg.teamConfig,
+          teams: msg.teams,
+          selfTeamId: msg.selfTeamId,
+          teamError: null,
+        };
+        this.emit();
+        break;
+      }
+
+      case "TEAM_ERROR": {
+        this.state = {
+          ...this.state,
+          teamError: msg.message,
         };
         this.emit();
         break;
