@@ -29,6 +29,7 @@ describe("App routing and stages", () => {
     fireEvent.click(screen.getByText("Open Host Studio"));
     await waitFor(() => {
       expect(screen.getByText("Launch a Live Quiz Room")).toBeTruthy();
+      expect(screen.getByLabelText("Quiz Mode")).toBeTruthy();
       expect(screen.getByText("Question Editor")).toBeTruthy();
       expect(screen.getByText("History")).toBeTruthy();
     });
@@ -40,6 +41,7 @@ describe("App routing and stages", () => {
     expect(screen.getByText("Points & Scoring Editor")).toBeTruthy();
     fireEvent.click(screen.getByText("Mode & Time"));
     expect(screen.getByText("Mode & Timing Editor")).toBeTruthy();
+    expect(screen.queryByLabelText("Quiz Mode")).toBeNull();
 
     // Switch into History tab
     fireEvent.click(screen.getByText("History"));

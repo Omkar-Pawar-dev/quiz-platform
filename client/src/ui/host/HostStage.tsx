@@ -4,6 +4,8 @@ import {
   computeRemainingMs,
   formatCorrectAnswer,
   generateSecureToken,
+  getQuizMode,
+  listQuizModes,
   partitionPresetsByScope,
   type HostSessionSnapshot,
   type ModeSettings,
@@ -67,6 +69,7 @@ export function HostStage({
   const [signalingStatus, setSignalingStatus] = useState<SignalingStatus>("disconnected");
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
+  const [selectedGameModeId, setSelectedGameModeId] = useState<string | null>(null);
   const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrZoomed, setQrZoomed] = useState(false);
@@ -307,6 +310,14 @@ export function HostStage({
       ...profile,
       overrides: bankOverrides?.overrides ?? {},
     };
+    const effectiveGameModeId =
+      selectedGameModeId && getQuizMode(selectedGameModeId)
+        ? selectedGameModeId
+        : mode.modeId;
+    const effectiveMode: ModeSettings<unknown> = {
+      ...mode,
+      modeId: effectiveGameModeId,
+    };
     const hostToken = generateSecureToken();
     const signaling = new SignalingClient();
     signaling.onStatusChange(setSignalingStatus);
@@ -326,7 +337,7 @@ export function HostStage({
           transport: peerManager,
           bank,
           scoringProfile: effectiveProfile,
-          modeSettings: mode,
+          modeSettings: effectiveMode,
           roomCode: msg.roomCode,
           hostToken,
         });
@@ -462,6 +473,13 @@ export function HostStage({
     const effectiveSelectedModeId = visibleModes.some((m) => m.id === selectedModeId)
       ? selectedModeId!
       : visibleModes[0]?.id ?? "";
+    const effectiveModePreset =
+      visibleModes.find((m) => m.id === effectiveSelectedModeId) ?? modeSettingsList[0] ?? null;
+    const availableGameModes = listQuizModes();
+    const effectiveGameModeId =
+      selectedGameModeId && getQuizMode(selectedGameModeId)
+        ? selectedGameModeId
+        : effectiveModePreset?.modeId ?? availableGameModes[0]?.id ?? "classic";
 
     return (
       <div>
@@ -512,8 +530,8 @@ export function HostStage({
 
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Launch a Live Quiz Room</h2>
-          <div className="row">
-            <div className="field" style={{ flex: "1 1 220px" }}>
+          <div className="two-col-fields" style={{ marginBottom: 14 }}>
+            <div className="field">
               <label htmlFor="launch-bank">Question Sheet</label>
               <select
                 id="launch-bank"
@@ -528,7 +546,21 @@ export function HostStage({
                 ))}
               </select>
             </div>
-            <div className="field" style={{ flex: "1 1 200px" }}>
+            <div className="field">
+              <label htmlFor="launch-game-mode">Quiz Mode</label>
+              <select
+                id="launch-game-mode"
+                value={effectiveGameModeId}
+                onChange={(e) => setSelectedGameModeId(e.target.value)}
+              >
+                {availableGameModes.map((gm) => (
+                  <option key={gm.id} value={gm.id}>
+                    {gm.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
               <label htmlFor="launch-scoring">Scoring Profile</label>
               <select
                 id="launch-scoring"
@@ -555,7 +587,7 @@ export function HostStage({
                 )}
               </select>
             </div>
-            <div className="field" style={{ flex: "1 1 200px" }}>
+            <div className="field">
               <label htmlFor="launch-mode">Mode Settings</label>
               <select
                 id="launch-mode"
