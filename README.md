@@ -25,7 +25,19 @@ Quiz Platform turns a browser into a lightweight quiz-night, classroom, or works
 | **Join from any device** | Scan a QR code or enter a six-character room code |
 | **Play in real time** | WebRTC keeps answers and results moving peer-to-peer |
 | **Keep quiz data private** | Banks, answers, and reports stay in the host browser |
-| **Customize the game** | Separate scoring profiles and mode/timing presets |
+| **Customize the game** | Separate scoring profiles, game modes, and timing presets |
+
+---
+
+## Game Modes & Play Formats
+
+Choose a **Quiz Mode** and **Play Format** right on the Live Stage launch screen:
+
+| Mode / Format | How it plays |
+| :--- | :--- |
+| **Classic** | Host-paced rounds with synchronized question countdowns, reveals, Fastest Finger First bonuses, and optional auto-advance |
+| **Race to Finish** | Self-paced sprint under a single global timer — players advance immediately after each answer, with end-of-quiz accuracy-scaled speed bonuses and live progress rankings (requires HTTPS image URLs) |
+| **Teams** *(Solo \| Teams)* | Works with both **Classic** and **Race to Finish** — players create or join teams in the lobby (`maxTeamSize`, optional `allowSolo`), and standings/podium rank by average score across all team members |
 
 ---
 
