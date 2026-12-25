@@ -68,7 +68,23 @@ async function checkPages() {
       `Built JS bundle (${jsUrl}) does not reference signaling host '${signalingHost}'.`
     );
   }
-  console.log(`[smoke] PASS GitHub Pages (${PAGES_URL}/) -> bundle references ${signalingHost}`);
+  const expectedModeMarkers = [
+    "Classic",
+    "Race to Finish",
+    "RACE_ACTIVE",
+    "Play Format",
+    "TEAM_SYNC",
+  ];
+  for (const marker of expectedModeMarkers) {
+    if (!jsBody.includes(marker)) {
+      throw new Error(
+        `Built JS bundle (${jsUrl}) is missing expected mode marker '${marker}'.`
+      );
+    }
+  }
+  console.log(
+    `[smoke] PASS GitHub Pages (${PAGES_URL}/) -> bundle references ${signalingHost} and includes all modes (${expectedModeMarkers.join(", ")})`
+  );
 }
 
 async function checkHealth() {

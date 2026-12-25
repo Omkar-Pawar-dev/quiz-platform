@@ -51,11 +51,12 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
 | Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & pushed to `origin/dev` | `26028d8` |
 | Track B1 | Live Stage mode selector on room launch screen (`feat/live-mode-selector`) | passed & pushed to `origin/dev` | `5fd183c` |
-| Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & merged locally (not yet pushed to `origin/dev`) | `3c9debb` |
-| Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard helper, per-player progress & end-of-race finish-time scoring (`feat/race-engine`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) (`feat/race-ui`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) (`feat/team-protocol`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support (`feat/team-ui`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & pushed to `origin/dev` | `3c9debb` |
+| Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard helper, per-player progress & end-of-race finish-time scoring (`feat/race-engine`) | passed & pushed to `origin/dev` | `a958fba` |
+| Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) (`feat/race-ui`) | passed & pushed to `origin/dev` | `e404d0b` |
+| Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) (`feat/team-protocol`) | passed & pushed to `origin/dev` | `0ec0f1d` |
+| Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support (`feat/team-ui`) | passed & pushed to `origin/dev` | `8d00a0d` |
+| Smoke Test | Post-deploy `scripts/smoke-test.mjs` bundle assertions for `Classic`, `Race to Finish`, `RACE_ACTIVE`, `Play Format`, `TEAM_SYNC` (`chore/smoke-test-modes`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track C1 | URL-only image guard when expecting `200+` players | pending | — |
 | Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
 | Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
@@ -360,6 +361,11 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Added student lobby UI to create, join, and leave teams with inline error feedback for full or duplicate team names.
 - **Tests:** Added team-average and Team CSV column test in `shared/report.test.ts`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 67 tests: 8 `shared` / 27, 3 `signaling-server` / 6, 11 `client` / 34); `npm run build` passed.
+
+### Smoke Test Update (`chore/smoke-test-modes`, Passed Locally)
+- **File:** `scripts/smoke-test.mjs`
+- **Change:** Extended `checkPages()` to assert the deployed GitHub Pages JS bundle includes mode markers for **Classic**, **Race to Finish** (`"Race to Finish"`, `"RACE_ACTIVE"`), and **Team Mode** (`"Play Format"`, `"TEAM_SYNC"`).
+- **Verification:** `node --check scripts/smoke-test.mjs` passed; all 5 markers confirmed present in `client/dist/assets/*.js`.
 
 ## Planned Future Tracks (Not Yet Implemented)
 
