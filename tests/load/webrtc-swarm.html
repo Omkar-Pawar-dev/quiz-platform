@@ -89,6 +89,10 @@
           Auto-answer questions on QUESTION_START / Race next
         </label>
         <label style="display:flex; flex-direction:row; align-items:center; gap:6px; color:var(--text);">
+          <input id="autoTeam" type="checkbox" checked />
+          Auto-create / join teams when Team Mode is enabled
+        </label>
+        <label style="display:flex; flex-direction:row; align-items:center; gap:6px; color:var(--text);">
           <input id="useStun" type="checkbox" />
           Use public STUN (leave unchecked for fast loopback/LAN testing)
         </label>
@@ -115,6 +119,7 @@
       <div class="stat"><div class="k">DataChannel Open</div><div id="sOpen" class="v ok">0</div></div>
       <div class="stat"><div class="k">Failed / Error</div><div id="sFailed" class="v bad">0</div></div>
       <div class="stat"><div class="k">Rate Limited</div><div id="sRate" class="v warn">0</div></div>
+      <div class="stat"><div class="k">On Teams</div><div id="sTeams" class="v">0</div></div>
       <div class="stat"><div class="k">ACKs Received</div><div id="sAcks" class="v">0</div></div>
       <div class="stat"><div class="k">ACK p50 (ms)</div><div id="sP50" class="v">—</div></div>
       <div class="stat"><div class="k">ACK p95 / max</div><div id="sP95" class="v">—</div></div>
@@ -131,7 +136,7 @@
     const peers = [];
     let running = false;
     let ackLatencies = [];
-    let stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, acks: 0 };
+    let stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, teams: 0, acks: 0 };
 
     function log(msg) {
       const ts = new Date().toLocaleTimeString();
@@ -153,6 +158,7 @@
       $("sOpen").textContent = stats.open;
       $("sFailed").textContent = stats.failed;
       $("sRate").textContent = stats.rate;
+      $("sTeams").textContent = stats.teams;
       $("sAcks").textContent = stats.acks;
       if (ackLatencies.length) {
         const sorted = [...ackLatencies].sort((a, b) => a - b);
@@ -189,7 +195,7 @@
       }
     }
 
-    function spawnPeer(idx, roomCode, wsUrl, autoAnswer, useStun) {
+    function spawnPeer(idx, roomCode, wsUrl, autoAnswer, autoTeam, useStun) {
       const playerId = `swarm_p_${idx}_${Date.now().toString(36).slice(-4)}`;
       const resumeToken = randomToken();
       const nickname = `Swarm${idx}`;
@@ -205,6 +211,8 @@
       const iceQueue = [];
       let isOpen = false;
       let submitSentAt = 0;
+      let inTeam = false;
+      let teamRequestPending = false;
 
       const entry = { ws, pc, close: () => { try { dc?.close(); } catch {} try { pc.close(); } catch {} try { ws.close(); } catch {} } };
       peers.push(entry);
@@ -249,7 +257,38 @@
         dc.onmessage = (mev) => {
           let msg;
           try { msg = JSON.parse(mev.data); } catch { return; }
-          if (msg.type === "ASSET_CHUNK") {
+          if (msg.type === "TEAM_SYNC") {
+            if (msg.selfTeamId && !inTeam) {
+              inTeam = true;
+              teamRequestPending = false;
+              stats.teams++;
+              renderStats();
+            } else if (autoTeam && msg.teamConfig?.enabled && !msg.selfTeamId && !teamRequestPending) {
+              const maxSize = Math.max(2, msg.teamConfig.maxTeamSize || 4);
+              const groupNum = Math.floor((idx - 1) / maxSize) + 1;
+              const targetName = `SwarmTeam${groupNum}`;
+              const teams = Array.isArray(msg.teams) ? msg.teams : [];
+              const target = teams.find((t) => t.name.toLowerCase() === targetName.toLowerCase());
+              if (target && target.memberCount < maxSize) {
+                teamRequestPending = true;
+                dc.send(JSON.stringify({ type: "JOIN_TEAM", teamId: target.teamId }));
+              } else if (!target) {
+                teamRequestPending = true;
+                dc.send(JSON.stringify({ type: "CREATE_TEAM", name: targetName }));
+              } else {
+                const openTeam = teams.find((t) => t.memberCount < maxSize);
+                teamRequestPending = true;
+                if (openTeam) {
+                  dc.send(JSON.stringify({ type: "JOIN_TEAM", teamId: openTeam.teamId }));
+                } else {
+                  dc.send(JSON.stringify({ type: "CREATE_TEAM", name: `SwarmT_${idx}` }));
+                }
+              }
+            }
+          } else if (msg.type === "TEAM_ERROR") {
+            teamRequestPending = false;
+            log(`Peer #${idx} TEAM_ERROR: ${msg.message}`);
+          } else if (msg.type === "ASSET_CHUNK") {
             // Immediately signal ready for simplicity in swarm testing
             dc.send(JSON.stringify({ type: "ASSET_READY", assetId: msg.assetId }));
           } else if (msg.type === "QUESTION_START" && autoAnswer) {
@@ -355,6 +394,7 @@
       const startIdx = Math.max(1, Number($("startIdx").value) || 1);
       const joinDelay = Math.max(0, Number($("joinDelay").value) || 0);
       const autoAnswer = $("autoAnswer").checked;
+      const autoTeam = $("autoTeam").checked;
       const useStun = $("useStun").checked;
 
       running = true;
@@ -363,7 +403,7 @@
       log(`Starting swarm: ${count} peers (Swarm${startIdx}..Swarm${startIdx + count - 1}) -> room ${roomCode} (${wsUrl}), delay=${joinDelay}ms`);
 
       for (let i = 0; i < count && running; i++) {
-        spawnPeer(startIdx + i, roomCode, wsUrl, autoAnswer, useStun);
+        spawnPeer(startIdx + i, roomCode, wsUrl, autoAnswer, autoTeam, useStun);
         if (joinDelay > 0 && i < count - 1) {
           await new Promise((r) => setTimeout(r, joinDelay));
         }
@@ -374,7 +414,7 @@
     $("btnStop").addEventListener("click", () => {
       running = false;
       while (peers.length) peers.pop().close();
-      stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, acks: 0 };
+      stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, teams: 0, acks: 0 };
       ackLatencies = [];
       renderStats();
       $("btnStart").disabled = false;
