@@ -56,8 +56,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) (`feat/race-ui`) | passed & pushed to `origin/dev` | `e404d0b` |
 | Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) (`feat/team-protocol`) | passed & pushed to `origin/dev` | `0ec0f1d` |
 | Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support (`feat/team-ui`) | passed & pushed to `origin/dev` | `8d00a0d` |
-| Smoke Test | Post-deploy `scripts/smoke-test.mjs` bundle assertions for `Classic`, `Race to Finish`, `RACE_ACTIVE`, `Play Format`, `TEAM_SYNC` (`chore/smoke-test-modes`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track C1 | URL-only image guard when expecting `200+` players | pending | — |
+| Smoke Test | Post-deploy `scripts/smoke-test.mjs` bundle assertions for `Classic`, `Race to Finish`, `RACE_ACTIVE`, `Play Format`, `TEAM_SYNC` (`chore/smoke-test-modes`) | passed & pushed to `origin/dev` | `a832e22` |
+| Track C1 | Scale hardening: slim `TEAM_SYNC` (`TeamSummary`) + 200ms debounced batched broadcast, debounced Race snapshots/UI emit + restore reconstruction, Classic 200+ URL-only image guard toggle, top-25 live Race table + **Show all** (`feat/scale-hardening`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
 | Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
 
@@ -366,6 +366,19 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 - **File:** `scripts/smoke-test.mjs`
 - **Change:** Extended `checkPages()` to assert the deployed GitHub Pages JS bundle includes mode markers for **Classic**, **Race to Finish** (`"Race to Finish"`, `"RACE_ACTIVE"`), and **Team Mode** (`"Play Format"`, `"TEAM_SYNC"`).
 - **Verification:** `node --check scripts/smoke-test.mjs` passed; all 5 markers confirmed present in `client/dist/assets/*.js`.
+
+### Track C1 — Scale Hardening for Track B & Large Rooms (`feat/scale-hardening`, Passed Locally)
+- **Slim `TEAM_SYNC` (`shared/types.ts`, `shared/protocol.ts`, `client/src/engine/hostGameEngine.ts`, `client/src/engine/playerStateStore.ts`, `client/src/ui/player/PlayerStage.tsx`):**
+  - Replaced full `memberIds[]` in `TEAM_SYNC` with `TeamSummary` (`{ teamId, name, memberCount }`) so payloads stay tiny well past 200+ teams.
+  - Debounced `broadcastTeamSync()` (`200ms`) and switched from synchronous `sendToPeer()` loop to `broadcastBatched()`.
+- **Race Snapshot & UI Throttling (`client/src/engine/hostGameEngine.ts`):**
+  - Replaced per-answer `persistSnapshot()` in `handleRaceSubmitAnswer()` with `schedulePersistSnapshot()` (`1500ms` debounce) while keeping per-answer `db.saveAnswer()` before `ANSWER_ACK`.
+  - Added `playerProgress` reconstruction from `answersByQuestionId` inside `restoreFromSnapshot()` in `RACE_ACTIVE`.
+  - Added `scheduleEmitState()` (`200ms`) during rapid Race bursts and cleared all timers in `dispose()`.
+- **Host Launch & Live Race UI (`shared/modes/race.ts`, `client/src/ui/host/HostStage.tsx`):**
+  - Generalized `findRaceLocalImageQuestions()` → `findLocalImageQuestions()`. Classic rooms with local uploaded images now show a gentle warning and an **Expecting 200+ players (require HTTPS image URLs)** checkbox that blocks launch when checked (Race continues always blocking local uploads).
+  - Capped the live `RACE_ACTIVE` dashboard table to **top 25** players by default with a **Show all (N)** / **Show top 25** toggle.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 67 tests: 8 `shared` / 27, 3 `signaling-server` / 6, 11 `client` / 34); `npm run build` passed.
 
 ## Planned Future Tracks (Not Yet Implemented)
 

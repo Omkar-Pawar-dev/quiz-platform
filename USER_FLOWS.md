@@ -201,8 +201,9 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **`LOBBY`**
   - Displays Room Code, QR canvas (`qrcode`), **Copy Invite Link** (`?room=<CODE>`), connected player pills, ad banner slot (`adManager.ts`).
   - **`Start Quiz (N Questions)`** → `engine.startGame()` → enters `QUESTION_INTRO`.
+- **Live Room Image Guard:** `findLocalImageQuestions()` flags local uploaded assets. Race mode always blocks launch until replaced with HTTPS URLs; Classic mode shows a warning and an optional **Expecting 200+ players (require HTTPS image URLs)** toggle that blocks launch when checked.
 - **`RACE_ACTIVE`** (Race to Finish)
-  - Host sees global countdown timer, `Finished X / Y`, **End Race** button, and live rankings/progress table sorted by finish status → progress → finish time.
+  - Host sees global countdown timer, `Finished X / Y`, **End Race** button, and live rankings/progress table (top 25 by default with **Show all** toggle) sorted by finish status → progress → finish time.
   - Players advance through all 6 question types at their own pace (no mid-race reveals) and see a **Finished!** waiting screen until everyone finishes or the global timer expires.
   - Launch screen blocks Race rooms when any question uses a local uploaded image (`findRaceLocalImageQuestions()`).
 - **`QUESTION_INTRO`**
