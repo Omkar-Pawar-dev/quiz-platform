@@ -86,3 +86,24 @@ This log records architectural and implementation fill-in decisions made while b
 - Grouped **Questions**, **Scoring**, and **Mode & Time** under a single **Question Editor** primary tab so users clearly see that scoring and timing rules pair with the active questionnaire.
 - Added a dedicated **History** primary tab (`HistoryView.tsx`) with bulk **Download All (JSON)** and **Download All (CSV)** exports and removed the duplicate report table from the **Live Stage** launch screen.
 - Split the remaining mode/preset work into two separate follow-up branches (**Step 2**: Classic presets, auto-advance & `+ New Mode Preset` fix; **Step 3**: global vs. questionnaire-scoped presets) and deferred **Live Stage mode picker**, **Race to Finish**, and **Team Mode** to the Future Evolution agenda.
+
+## 2026-12-25: Track B Architecture — Orthogonal Play Format, Mode-Scoped Presets & Race/Team Edge Cases
+- **Three clean axes (instead of one tangled mode list):**
+  - **Question Sheet** (`QuestionBank`) & **Scoring Profile** (`ScoringProfile` + `bankScoringOverrides`) remain reusable and independent.
+  - **Quiz Mode + Preset** (`classic` | `race`): `ModeSettings<S>` **keeps** `modeId` so each preset matches the options schema of its mode (`ClassicModeOptions` vs. `RaceModeOptions`). **Live Stage** picks `Quiz Mode` and **filters** `Mode Settings` by `modeId` (replacing Track B1's temporary blind `modeId` override). `ModeEditor` keeps the `Quiz Mode` selector solely as the preset-type switch and swaps fields per mode.
+  - **Play Format** (`Solo` | `Teams`): orthogonal session-level modifier (`TeamConfig = { enabled, maxTeamSize, allowSolo }`) configured on **Live Stage** launch, so **Teams** works identically with both **Classic** and **Race to Finish**.
+- **Race to Finish (`modeId = "race"`) decisions:**
+  - **Separate engine branch & phase:** Add `"RACE_ACTIVE"` phase and explicit `modeId === "race"` dispatch in `HostGameEngine` rather than forcing Race through Classic's single-question `RoundState` / `QUESTION_INTRO → REVEAL → LEADERBOARD` loop. Add per-player progress (`currentQuestionIndex`, `finishedAtMs`), a per-player next-question message (or payload on `ANSWER_ACK`), and per-player `WELCOME_SYNC` for mid-race reconnects.
+  - **Preset validation:** Extend `validateModeSettings` in `shared/modes/registry.ts` so `race` validates `totalTimeLimitSec` (beyond Classic's `5..300s` per-question cap) without forcing Classic-only `introMs` / `lateGraceMs` rules.
+  - **Scoring (end-of-quiz finish time, anti-gaming):** Reuse existing `ScoringProfile` (`basePoints`, `multiplier`, `baseWeight`/`timeWeight` Speed Bonus Share), skip live-round FFF, and calculate the finish-time speed bonus **at the end based on total finish time**, scaled by `correctCount / totalQuestions` so rushing random clicks cannot outscore accuracy. No mid-race correct-answer reveals.
+  - **URL-only images:** Race skips Classic's `90% / 15s` `ASSET_READY` preload gate and enforces HTTPS URL-only images at **Live Stage** launch (blocking/warning if any question uses a local `assetId`, listing offending Q#s; `QuestionEditor` continues allowing uploads for Classic).
+  - **Timing & ending:** Late joiners share the room's global `raceEndsAtMs` deadline. Race ends when the total timer expires, all connected players finish, or the host clicks **End Race**; unfinished players are graded on answered questions only (`UNANSWERED` for the rest, `0` finish-time speed bonus).
+- **Team Mode decisions:**
+  - **Scoring:** **Average of total team members** (not just currently connected members, preventing disconnect-gaming).
+  - **Lifecycle:** Create/join/switch teams in `LOBBY` only; lock rosters on quiz start (reconnecting players keep `teamId` via `resumeToken`). Auto-delete empty teams, sanitize/dedupe team names case-insensitively, enforce `maxTeamSize` atomically on the host, and warn/block **Start Quiz** when `allowSolo: false` and any connected player is solo.
+  - **`Play Again`:** Keep existing teams intact when returning to `LOBBY` (reset scores/answers/progress only).
+- **Reports, compatibility & unchanged layers:**
+  - Keep all new fields **optional with safe defaults** (`teamId?`, `teamConfig?`, `teams?`, `playerProgress?`, `totalTimeLimitSec?`, `finishedAtMs?`) so existing IndexedDB presets, snapshots, and past reports keep loading cleanly.
+  - Extend `SessionReport`, `ReportView.tsx`, and CSV export with optional `teamConfig` / `teams` summary (and `Team` CSV column only when enabled), while keeping `buildPlayerScopedReport()` privacy-safe when `shareFullReport = false`.
+  - `signaling-server/` remains unchanged (pure WebRTC/room relay).
+

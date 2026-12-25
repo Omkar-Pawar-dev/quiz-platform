@@ -41,7 +41,7 @@ describe("App routing and stages", () => {
     expect(screen.getByText("Points & Scoring Editor")).toBeTruthy();
     fireEvent.click(screen.getByText("Mode & Time"));
     expect(screen.getByText("Mode & Timing Editor")).toBeTruthy();
-    expect(screen.queryByLabelText("Quiz Mode")).toBeNull();
+    expect(screen.getByLabelText("Quiz Mode")).toBeTruthy();
 
     // Switch into History tab
     fireEvent.click(screen.getByText("History"));
