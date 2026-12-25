@@ -43,14 +43,14 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A5 | Frontend makeover: Host Live Stage & `ReportView` game-show polish (`HostStage.tsx`, `ReportView.tsx`) | passed & pushed to `origin/dev` | `24fb5d0` |
 | Track A6 | Frontend makeover: Player Stage mobile & answer-tile polish (`PlayerStage.tsx`) | passed & pushed to `origin/dev` | `6b6d97e` |
 | Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & pushed to `origin/dev` | `fa46a3d` |
-| Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | `cf9df88` |
+| Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & pushed to `origin/dev` | `cf9df88` |
 | Track A Sidebar | Floating sticky section sidebar in Question Editor (with mobile drag-bar drawer), reorganized context sections, removed `(N)` count on `Question Editor` tab (`feat/editor-sidebar`) | passed & pushed to `origin/dev` | `7cc1183` |
 | Track A Fix 1 | Neutral `base-select` dropdowns (closed chevron + clean white picker) and clickable QR zoom modal (`feat/fix-dropdowns-and-qr-zoom`) | passed & pushed to `origin/dev` | `5d008f5` |
 | Track A Fix 2 | Compact `QuestionEditor` cards, Sheet Manager 5-btn grid, single-row image/TF inputs, `×` remove (`feat/fix-question-editor-layout`) | passed & pushed to `origin/dev` | `104c30d` |
 | Track A Fix 3 | Aligned `ScoringEditor` & `ModeEditor` controls, 3-col timers, left checkboxes, 50/50 non-scrolling override tables (`feat/fix-scoring-and-mode-layout`) | passed & pushed to `origin/dev` | `0e690d1` |
 | Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
-| Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & merged locally (not yet pushed to `origin/dev`) | `26028d8` |
-| Track B1 | Live Stage mode selector on room launch screen | pending | — |
+| Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & pushed to `origin/dev` | `26028d8` |
+| Track B1 | Live Stage mode selector on room launch screen (`feat/live-mode-selector`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
 | Track B4 | **Team Mode**: shared team state, protocol & host lobby config (max size, allow solo) | pending | — |
@@ -311,6 +311,13 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   3. Aligned `ScoringEditor` & `ModeEditor` preset rows, 3-column aligned Timers & Grace, left-aligned centered checkboxes, and 50/50 fixed-layout override tables without horizontal scroll.
   4. Removed `Host a Quiz` from player navbar, added **Retry Connection** on host disconnect, and added a 5-minute student **Rejoin Room** prompt after refresh (`PlayerStage.tsx`).
   5. Collapsed optional Image URL / Upload / Alt Text fields behind a compact `+ Image` toggle button next to Prompt for non-`IMAGE_BASED` questions (`QuestionEditor.tsx`).
+
+### Track B1 — Live Stage Mode Selector (`feat/live-mode-selector`, Passed Locally)
+- **Housekeeping:** Synced `Track A UX Fix` (`cf9df88`) and `Track A Fix 5` (`26028d8`) status rows in `PROGRESS.md` to match `origin/dev` (`730a7d6`).
+- **Live Stage (`client/src/ui/host/HostStage.tsx`):** Added **Quiz Mode** selector (`#launch-game-mode`, populated from `listQuizModes()`) in a 2×2 `.two-col-fields` launch grid alongside **Question Sheet**, **Scoring Profile**, and **Mode Settings**. Launching a room creates an ephemeral `ModeSettings` copy with the selected `modeId` so saved presets in IndexedDB are never mutated.
+- **Mode Editor (`client/src/ui/host/ModeEditor.tsx`):** Removed the redundant **Quiz Mode** dropdown (`#mode-id-select`) and added a short `.field-hint` directing hosts to choose the quiz mode on the Live Stage launch screen.
+- **Docs & Tests:** Updated `USER_FLOWS.md` and `client/src/App.test.tsx`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 61 tests: 7 `shared` / 24, 3 `signaling-server` / 6, 11 `client` / 31); `npm run build` passed.
 
 ## Planned Future Tracks (Not Yet Implemented)
 

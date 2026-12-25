@@ -164,7 +164,7 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Quick Presets chips** (`CLASSIC_MODE_PRESETS` from `shared/modes/classic.ts`): `Classic 30s`, `Classic 60s`
   - Updates `timeLimitSec` **only** (preserves `introMs`, `lateGraceMs`, `allowEarlyEnd`, `autoAdvance`, `autoAdvanceDelaySec`).
 - **Mode & Timing Controls**
-  - Preset Name, Quiz Mode (`listQuizModes()`), Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`).
+  - Preset Name (with hint that Quiz Mode is chosen on **Live Stage** at launch), Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`).
   - Checkbox: **End round early once all connected eligible players answer** (`allowEarlyEnd`).
   - Checkbox: **Auto-advance after reveal and leaderboard** (`autoAdvance`, default `false`) → reveals **Auto-advance delay (`3–30 sec`, default `7`)**.
   - **Per-Question Time Overrides table** (for `activeBank`).
@@ -184,8 +184,9 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Resume Interrupted Session banner** (shown if `db.getLatestSnapshot()` finds non-`PODIUM` snapshot):
   - `Discard` → deletes snapshot (`db.deleteSnapshot`).
   - `Resume Room <code>` → restores `HostGameEngine.restoreFromSnapshot()`, reconnects signaling, sends `RECLAIM_ROOM` (or `CREATE_ROOM` with `preferredRoomCode` if server restarted).
-- **Dropdowns:**
+- **Dropdowns (2×2 grid):**
   - `Question Sheet` (`#launch-bank`)
+  - `Quiz Mode` (`#launch-game-mode`) — populated from `listQuizModes()`; overrides `modeId` on an ephemeral launch copy without mutating saved presets
   - `Scoring Profile` (`#launch-scoring`) — filtered/grouped via `partitionPresetsByScope(profiles, activeBankId)`
   - `Mode Settings` (`#launch-mode`) — filtered/grouped via `partitionPresetsByScope(modeSettingsList, activeBankId)`
 - **`Create Room & Open Lobby` button**
@@ -266,7 +267,7 @@ Used by Host (`HostStage` PODIUM, `HistoryView`) and Player (`PlayerStage` PODIU
 | `client/src/ui/host/QuestionEditor.tsx` | Questions sub-tab: Saved Sheets dropdown, `(unsaved)` option, `+ New Sheet`, dirty/unsaved guard modals, CSV import modal, CSV/JSON export, 6 question-type editors, image upload/URL, Save/Delete Sheet. |
 | `client/src/ui/host/ScoringEditor.tsx` | Scoring sub-tab: grouped Saved Profiles dropdown, `+ New Profile`, guard modals, Quick Presets, Speed Bonus Share slider + preview, Multiplier modes, 3 FFF modes, per-question overrides (`bankScoringOverrides`), scoped-save & duplicate-global prompt dialogs. |
 | `client/src/ui/host/ModeEditor.tsx` | Mode & Time sub-tab: grouped Saved Presets dropdown, `+ New Mode Preset`, guard modals, `Classic 30s`/`60s` quick chips, timer/intro/grace inputs, `allowEarlyEnd`, `autoAdvance` + delay (`3–30s`), per-question time overrides, scoped-save & duplicate-global prompt dialogs. |
-| `client/src/ui/host/HostStage.tsx` | Live Stage launch screen (resume snapshot banner, sheet/profile/mode grouped dropdowns, `Create Room & Open Lobby`, `View History →` link), `LOBBY` (QR, invite link, `Start Quiz`), `QUESTION_INTRO`, `QUESTION_ACTIVE` (`End Question`), `QUESTION_REVEAL` & `LEADERBOARD` (auto-advance wall-clock countdown, `Pause`/`Resume`, manual advance), `PODIUM` (`Detailed Report`, `Play Again`, `Share full report`). |
+| `client/src/ui/host/HostStage.tsx` | Live Stage launch screen (resume snapshot banner, 2×2 sheet/quiz-mode/profile/mode-settings dropdowns, `Create Room & Open Lobby`, `View History →` link), `LOBBY` (QR, invite link, `Start Quiz`), `QUESTION_INTRO`, `QUESTION_ACTIVE` (`End Question`), `QUESTION_REVEAL` & `LEADERBOARD` (auto-advance wall-clock countdown, `Pause`/`Resume`, manual advance), `PODIUM` (`Detailed Report`, `Play Again`, `Share full report`). |
 | `client/src/ui/host/HistoryView.tsx` | History tab: past session table, `Download All (JSON)`, `Download All (CSV)`, `View Report`. |
 | `client/src/ui/player/PlayerStage.tsx` | Player join form (`Room Code`, `Nickname`, `Back`, `Join Game`), `localStorage` identity, error banners, all 6 question input widgets, Reveal/Leaderboard/Podium views, `Detailed Report`. |
 | `client/src/ui/shared/ReportView.tsx` | Shared report modal/view used by **HostStage**, **HistoryView**, and **PlayerStage**: search/filter, CSV export, Print Report, Back. |
