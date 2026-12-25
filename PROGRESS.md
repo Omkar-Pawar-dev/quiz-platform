@@ -45,11 +45,11 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A Polish | Branded `<select>` dropdowns (`base-select` + `::picker(select)`), `<input type="file">` button styling, `ModeEditor` End Round Early card (`feat/ui-controls-polish`) | passed & pushed to `origin/dev` | `fa46a3d` |
 | Track A UX Fix | Neutral `<select>` styling, high-contrast `.btn-secondary`/`.btn-ghost`, right-aligned mobile navbar, popover click-outside/Escape, empty-bank CTA (`feat/ui-ux-polish`) | passed & merged locally (not yet pushed to `origin/dev`) | `cf9df88` |
 | Track A Sidebar | Floating sticky section sidebar in Question Editor (with mobile drag-bar drawer), reorganized context sections, removed `(N)` count on `Question Editor` tab (`feat/editor-sidebar`) | passed & pushed to `origin/dev` | `7cc1183` |
-| Track A Fix 1 | Neutral `base-select` dropdowns (closed chevron + clean white picker) and clickable QR zoom modal (`feat/fix-dropdowns-and-qr-zoom`) | passed & merged locally (not yet pushed to `origin/dev`) | `5d008f5` |
-| Track A Fix 2 | Compact `QuestionEditor` cards, Sheet Manager 5-btn grid, single-row image/TF inputs, `×` remove (`feat/fix-question-editor-layout`) | passed & merged locally (not yet pushed to `origin/dev`) | `104c30d` |
-| Track A Fix 3 | Aligned `ScoringEditor` & `ModeEditor` controls, 3-col timers, left checkboxes, 50/50 non-scrolling override tables (`feat/fix-scoring-and-mode-layout`) | passed & merged locally (not yet pushed to `origin/dev`) | `0e690d1` |
+| Track A Fix 1 | Neutral `base-select` dropdowns (closed chevron + clean white picker) and clickable QR zoom modal (`feat/fix-dropdowns-and-qr-zoom`) | passed & pushed to `origin/dev` | `5d008f5` |
+| Track A Fix 2 | Compact `QuestionEditor` cards, Sheet Manager 5-btn grid, single-row image/TF inputs, `×` remove (`feat/fix-question-editor-layout`) | passed & pushed to `origin/dev` | `104c30d` |
+| Track A Fix 3 | Aligned `ScoringEditor` & `ModeEditor` controls, 3-col timers, left checkboxes, 50/50 non-scrolling override tables (`feat/fix-scoring-and-mode-layout`) | passed & pushed to `origin/dev` | `0e690d1` |
 | Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
-| Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & merged locally (not yet pushed to `origin/dev`) | `26028d8` |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
