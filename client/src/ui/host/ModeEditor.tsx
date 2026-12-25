@@ -4,9 +4,14 @@ import {
   AUTO_ADVANCE_MAX_SEC,
   AUTO_ADVANCE_MIN_SEC,
   CLASSIC_MODE_PRESETS,
+  RACE_MODE_PRESETS,
+  RACE_TOTAL_TIME_DEFAULT_SEC,
+  RACE_TOTAL_TIME_MAX_SEC,
+  RACE_TOTAL_TIME_MIN_SEC,
   type ClassicModeOptions,
   type ModeSettings,
   type QuestionBank,
+  type RaceModeOptions,
   createDefaultModeSettings,
   findDuplicateGlobalModeSettings,
   listQuizModes,
@@ -49,7 +54,27 @@ function getClassicOptions(settings: ModeSettings<unknown>): ClassicModeOptions 
   };
 }
 
+function getRaceOptions(settings: ModeSettings<unknown>): RaceModeOptions {
+  const raw = (settings.options ?? {}) as Partial<RaceModeOptions>;
+  return {
+    totalTimeLimitSec:
+      typeof raw.totalTimeLimitSec === "number"
+        ? raw.totalTimeLimitSec
+        : settings.timeLimitSec || RACE_TOTAL_TIME_DEFAULT_SEC,
+  };
+}
+
 function serializeModeSettings(settings: ModeSettings<unknown>): string {
+  if (settings.modeId === "race") {
+    const raceOpts = getRaceOptions(settings);
+    return JSON.stringify({
+      name: settings.name,
+      modeId: settings.modeId,
+      timeLimitSec: raceOpts.totalTimeLimitSec,
+      lateGraceMs: settings.lateGraceMs,
+      options: { totalTimeLimitSec: raceOpts.totalTimeLimitSec },
+    });
+  }
   const opts = getClassicOptions(settings);
   const sortedOverrides = Object.keys(settings.perQuestionTimeLimitSec ?? {})
     .sort()
@@ -135,7 +160,9 @@ export function ModeEditor({
     serializeModeSettings(draft) !== serializeModeSettings(sourcePreset);
 
   const modes = listQuizModes();
+  const isRace = draft.modeId === "race";
   const classicOpts = getClassicOptions(draft);
+  const raceOpts = getRaceOptions(draft);
 
   const applyAction = (action: PendingModeAction, nextNotice: string | null = null) => {
     setPendingPrompt(null);
@@ -387,8 +414,8 @@ export function ModeEditor({
   const sidebarSections: EditorSidebarSection[] = [
     { id: "me-preset-manager", label: "Preset & Mode" },
     { id: "me-timers", label: "Timers & Grace" },
-    { id: "me-flow", label: "Round Flow" },
-    ...(activeBank && activeBank.questions.length > 0
+    ...(!isRace ? [{ id: "me-flow", label: "Round Flow" }] : []),
+    ...(!isRace && activeBank && activeBank.questions.length > 0
       ? [{ id: "me-per-question", label: "Per-Question Time", badge: String(activeBank.questions.length) }]
       : []),
     { id: "me-actions", label: "Save Settings" },
@@ -608,16 +635,34 @@ export function ModeEditor({
           </div>
 
           <div className="two-col-fields" style={{ marginBottom: 12 }}>
-            {CLASSIC_MODE_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
-                onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
-              >
-                {preset.label}
-              </button>
-            ))}
+            {isRace
+              ? RACE_MODE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`btn btn-sm ${raceOpts.totalTimeLimitSec === preset.totalTimeLimitSec ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => {
+                      setDraft({
+                        ...draft,
+                        timeLimitSec: preset.totalTimeLimitSec,
+                        options: { totalTimeLimitSec: preset.totalTimeLimitSec },
+                      });
+                      setNotice(`Applied ${preset.label} total time (${preset.totalTimeLimitSec}s).`);
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))
+              : CLASSIC_MODE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
           </div>
 
           <div className="two-col-fields">
@@ -635,7 +680,31 @@ export function ModeEditor({
               <select
                 id="mode-id-select"
                 value={draft.modeId}
-                onChange={(e) => setDraft({ ...draft, modeId: e.target.value })}
+                onChange={(e) => {
+                  const nextModeId = e.target.value;
+                  if (nextModeId === "race") {
+                    setDraft({
+                      ...draft,
+                      modeId: "race",
+                      timeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC,
+                      introMs: 0,
+                      perQuestionTimeLimitSec: {},
+                      options: { totalTimeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC },
+                    });
+                  } else {
+                    setDraft({
+                      ...draft,
+                      modeId: "classic",
+                      timeLimitSec: Math.min(300, Math.max(5, draft.timeLimitSec)),
+                      introMs: 3000,
+                      options: {
+                        allowEarlyEnd: true,
+                        autoAdvance: false,
+                        autoAdvanceDelaySec: AUTO_ADVANCE_DEFAULT_SEC,
+                      },
+                    });
+                  }
+                }}
               >
                 {modes.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -652,53 +721,95 @@ export function ModeEditor({
 
         <section id="me-timers" className="card-subtle" style={{ marginBottom: 14 }}>
           <strong style={{ display: "block", marginBottom: 10 }}>Timers &amp; Grace</strong>
-          <div className="timers-grid">
-            <div className="field">
-              <label htmlFor="time-limit-sec">Default Time (sec)</label>
-              <input
-                id="time-limit-sec"
-                type="number"
-                min={5}
-                max={300}
-                aria-label="Default Time Limit (5–300 sec)"
-                value={draft.timeLimitSec}
-                onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
-              />
-              <span className="field-hint">5–300 sec per question.</span>
+          {isRace ? (
+            <div className="two-col-fields">
+              <div className="field">
+                <label htmlFor="race-total-time-sec">Total Quiz Time (sec)</label>
+                <input
+                  id="race-total-time-sec"
+                  type="number"
+                  min={RACE_TOTAL_TIME_MIN_SEC}
+                  max={RACE_TOTAL_TIME_MAX_SEC}
+                  value={raceOpts.totalTimeLimitSec}
+                  onChange={(e) => {
+                    const sec = Number(e.target.value);
+                    setDraft({
+                      ...draft,
+                      timeLimitSec: sec,
+                      options: { totalTimeLimitSec: sec },
+                    });
+                  }}
+                />
+                <span className="field-hint">
+                  {RACE_TOTAL_TIME_MIN_SEC}–{RACE_TOTAL_TIME_MAX_SEC} sec for the whole race.
+                </span>
+              </div>
+              <div className="field">
+                <label htmlFor="grace-ms">Late Grace (ms)</label>
+                <input
+                  id="grace-ms"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  step={100}
+                  value={draft.lateGraceMs}
+                  onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
+                />
+                <span className="field-hint">
+                  Buffer for final answers right at zero.
+                </span>
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="intro-ms">Question Intro (ms)</label>
-              <input
-                id="intro-ms"
-                type="number"
-                min={0}
-                max={30000}
-                step={500}
-                value={draft.introMs}
-                onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
-              />
-              <span className="field-hint">
-                Preloads images before answers unlock.
-              </span>
+          ) : (
+            <div className="timers-grid">
+              <div className="field">
+                <label htmlFor="time-limit-sec">Default Time (sec)</label>
+                <input
+                  id="time-limit-sec"
+                  type="number"
+                  min={5}
+                  max={300}
+                  aria-label="Default Time Limit (5–300 sec)"
+                  value={draft.timeLimitSec}
+                  onChange={(e) => setDraft({ ...draft, timeLimitSec: Number(e.target.value) })}
+                />
+                <span className="field-hint">5–300 sec per question.</span>
+              </div>
+              <div className="field">
+                <label htmlFor="intro-ms">Question Intro (ms)</label>
+                <input
+                  id="intro-ms"
+                  type="number"
+                  min={0}
+                  max={30000}
+                  step={500}
+                  value={draft.introMs}
+                  onChange={(e) => setDraft({ ...draft, introMs: Number(e.target.value) })}
+                />
+                <span className="field-hint">
+                  Preloads images before answers unlock.
+                </span>
+              </div>
+              <div className="field">
+                <label htmlFor="grace-ms">Late Grace (ms)</label>
+                <input
+                  id="grace-ms"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  step={100}
+                  value={draft.lateGraceMs}
+                  onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
+                />
+                <span className="field-hint">
+                  Buffer for answers right at zero.
+                </span>
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="grace-ms">Late Grace (ms)</label>
-              <input
-                id="grace-ms"
-                type="number"
-                min={0}
-                max={10000}
-                step={100}
-                value={draft.lateGraceMs}
-                onChange={(e) => setDraft({ ...draft, lateGraceMs: Number(e.target.value) })}
-              />
-              <span className="field-hint">
-                Buffer for answers right at zero.
-              </span>
-            </div>
-          </div>
+          )}
         </section>
 
+        {!isRace && (
         <div id="me-flow" style={{ display: "grid", gap: 10, marginBottom: 14 }}>
           <div className="card-subtle" style={{ display: "grid", gap: 6 }}>
             <label className="checkbox-row">
@@ -767,8 +878,9 @@ export function ModeEditor({
             )}
           </div>
         </div>
+        )}
 
-        {activeBank && activeBank.questions.length > 0 && (
+        {!isRace && activeBank && activeBank.questions.length > 0 && (
           <div id="me-per-question" className="card-subtle" style={{ marginBottom: 14 }}>
             <strong>Per-Question Time Overrides ({activeBank.title})</strong>
             <div style={{ marginTop: 8 }}>

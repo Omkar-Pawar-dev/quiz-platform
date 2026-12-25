@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   computeRemainingMs,
+  findRaceLocalImageQuestions,
   formatCorrectAnswer,
   generateSecureToken,
   getQuizMode,
@@ -118,7 +119,10 @@ export function HostStage({
   }, []);
 
   useEffect(() => {
-    if (!engineState || engineState.phase !== "QUESTION_ACTIVE") {
+    if (
+      !engineState ||
+      (engineState.phase !== "QUESTION_ACTIVE" && engineState.phase !== "RACE_ACTIVE")
+    ) {
       setRemainingMs(0);
       return;
     }
@@ -489,6 +493,11 @@ export function HostStage({
       ? selectedModeId!
       : visibleModes[0]?.id ?? "";
 
+    const raceLocalImageQs =
+      effectiveGameModeId === "race" && activeBank
+        ? findRaceLocalImageQuestions(activeBank.questions)
+        : [];
+
     return (
       <div>
         <div className="banner-warn">
@@ -645,6 +654,13 @@ export function HostStage({
             </div>
           )}
 
+          {raceLocalImageQs.length > 0 && (
+            <div className="banner-warn" role="alert" style={{ marginTop: 4 }}>
+              <strong>Race to Finish requires HTTPS image URLs.</strong> Question(s){" "}
+              {raceLocalImageQs.map((n) => `#${n}`).join(", ")} use local uploaded images. Replace them with HTTPS URLs in Question Editor to launch Race mode.
+            </div>
+          )}
+
           {banks.length === 0 && (
             <div className="banner-info" style={{ marginTop: 4 }}>
               You don&apos;t have any question sheets yet.{" "}
@@ -666,7 +682,12 @@ export function HostStage({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={banks.length === 0 || visibleModes.length === 0 || creatingRoom}
+            disabled={
+              banks.length === 0 ||
+              visibleModes.length === 0 ||
+              raceLocalImageQs.length > 0 ||
+              creatingRoom
+            }
             onClick={() => void handleLaunchRoom()}
           >
             {creatingRoom ? "Connecting to Server..." : "Create Room & Open Lobby"}
@@ -794,6 +815,105 @@ export function HostStage({
           >
             Start Quiz ({engineState.totalQuestions} Questions)
           </button>
+        </div>
+      )}
+
+      {engineState.phase === "RACE_ACTIVE" && (
+        <div className="card">
+          <div className="row-between" style={{ gap: 10, flexWrap: "wrap" }}>
+            <span className="pill">Race to Finish</span>
+            <div className="row">
+              <strong>
+                Finished: {engineState.raceFinishedCount} / {engineState.connectedCount}
+              </strong>
+              <span className="pill">{Math.ceil(remainingMs / 1000)}s left</span>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => void engineRef.current?.endRaceEarly()}
+              >
+                End Race
+              </button>
+            </div>
+          </div>
+
+          <div className="timer-bar-wrap">
+            <div
+              className="timer-bar-fill"
+              style={{
+                width: `${
+                  engineState.questionEndsAtMs && engineState.questionStartedAtMs
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          (remainingMs /
+                            Math.max(1, engineState.questionEndsAtMs - engineState.questionStartedAtMs)) *
+                            100
+                        )
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+
+          <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
+            Players are answering at their own pace. Final scores and accuracy-scaled speed bonuses are revealed when the race ends.
+          </p>
+
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Player</th>
+                  <th>Progress</th>
+                  <th>Finish Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...engineState.players]
+                  .sort((a, b) => {
+                    const pa = engineState.playerProgress[a.playerId];
+                    const pb = engineState.playerProgress[b.playerId];
+                    const fa = pa?.finishedAtMs ?? null;
+                    const fb = pb?.finishedAtMs ?? null;
+                    if (fa !== null && fb === null) return -1;
+                    if (fa === null && fb !== null) return 1;
+                    if (fa !== null && fb !== null) return fa - fb;
+                    return (pb?.currentQuestionIndex ?? 0) - (pa?.currentQuestionIndex ?? 0);
+                  })
+                  .map((p, idx) => {
+                    const prog = engineState.playerProgress[p.playerId];
+                    const answered = prog?.currentQuestionIndex ?? 0;
+                    const finMs = prog?.finishedAtMs ?? null;
+                    const elapsedSec =
+                      finMs !== null && engineState.questionStartedAtMs !== null
+                        ? `${((finMs - engineState.questionStartedAtMs) / 1000).toFixed(1)}s`
+                        : "—";
+                    return (
+                      <tr key={p.playerId}>
+                        <td>#{idx + 1}</td>
+                        <td>{p.nickname}</td>
+                        <td>
+                          {Math.min(answered, engineState.totalQuestions)} / {engineState.totalQuestions}
+                        </td>
+                        <td>{elapsedSec}</td>
+                        <td>
+                          {finMs !== null
+                            ? "Finished"
+                            : p.connected
+                              ? "Racing"
+                              : "Disconnected"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
