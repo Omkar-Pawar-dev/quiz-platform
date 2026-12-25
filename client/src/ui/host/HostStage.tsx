@@ -292,14 +292,27 @@ export function HostStage({
     setRoomError(null);
     const bank = banks.find((b) => b.id === selectedBankId) ?? banks[0];
     const profile = profiles.find((p) => p.id === selectedProfileId) ?? profiles[0];
-    const mode = modeSettingsList.find((m) => m.id === selectedModeId) ?? modeSettingsList[0];
+    const availableGameModes = listQuizModes();
+    const initialPreset = modeSettingsList.find((m) => m.id === selectedModeId) ?? modeSettingsList[0] ?? null;
+    const effectiveGameModeId =
+      selectedGameModeId && getQuizMode(selectedGameModeId)
+        ? selectedGameModeId
+        : initialPreset?.modeId ?? availableGameModes[0]?.id ?? "classic";
+    const modeScopedList = modeSettingsList.filter((m) => m.modeId === effectiveGameModeId);
+    const { global: launchGlobalModes, scoped: launchScopedModes } = partitionPresetsByScope(
+      modeScopedList,
+      bank?.id ?? null
+    );
+    const launchVisibleModes = [...launchGlobalModes, ...launchScopedModes];
+    const mode =
+      launchVisibleModes.find((m) => m.id === selectedModeId) ?? launchVisibleModes[0] ?? null;
 
     if (!bank || bank.questions.length === 0) {
       setRoomError("Create or select a valid Question Sheet with at least 1 question first.");
       return;
     }
     if (!profile || !mode) {
-      setRoomError("Scoring Profile and Mode Settings are required.");
+      setRoomError("Scoring Profile and a matching Mode Settings preset for the selected Quiz Mode are required.");
       return;
     }
 
@@ -309,14 +322,6 @@ export function HostStage({
     const effectiveProfile = {
       ...profile,
       overrides: bankOverrides?.overrides ?? {},
-    };
-    const effectiveGameModeId =
-      selectedGameModeId && getQuizMode(selectedGameModeId)
-        ? selectedGameModeId
-        : mode.modeId;
-    const effectiveMode: ModeSettings<unknown> = {
-      ...mode,
-      modeId: effectiveGameModeId,
     };
     const hostToken = generateSecureToken();
     const signaling = new SignalingClient();
@@ -337,7 +342,7 @@ export function HostStage({
           transport: peerManager,
           bank,
           scoringProfile: effectiveProfile,
-          modeSettings: effectiveMode,
+          modeSettings: mode,
           roomCode: msg.roomCode,
           hostToken,
         });
@@ -465,21 +470,24 @@ export function HostStage({
       ? selectedProfileId!
       : visibleProfiles[0]?.id ?? "";
 
+    const availableGameModes = listQuizModes();
+    const initialModePreset =
+      modeSettingsList.find((m) => m.id === selectedModeId) ?? modeSettingsList[0] ?? null;
+    const effectiveGameModeId =
+      selectedGameModeId && getQuizMode(selectedGameModeId)
+        ? selectedGameModeId
+        : initialModePreset?.modeId ?? availableGameModes[0]?.id ?? "classic";
+    const modesForSelectedGameMode = modeSettingsList.filter(
+      (m) => m.modeId === effectiveGameModeId
+    );
     const { global: globalModes, scoped: scopedModes } = partitionPresetsByScope(
-      modeSettingsList,
+      modesForSelectedGameMode,
       activeBankId
     );
     const visibleModes = [...globalModes, ...scopedModes];
     const effectiveSelectedModeId = visibleModes.some((m) => m.id === selectedModeId)
       ? selectedModeId!
       : visibleModes[0]?.id ?? "";
-    const effectiveModePreset =
-      visibleModes.find((m) => m.id === effectiveSelectedModeId) ?? modeSettingsList[0] ?? null;
-    const availableGameModes = listQuizModes();
-    const effectiveGameModeId =
-      selectedGameModeId && getQuizMode(selectedGameModeId)
-        ? selectedGameModeId
-        : effectiveModePreset?.modeId ?? availableGameModes[0]?.id ?? "classic";
 
     return (
       <div>
@@ -551,7 +559,19 @@ export function HostStage({
               <select
                 id="launch-game-mode"
                 value={effectiveGameModeId}
-                onChange={(e) => setSelectedGameModeId(e.target.value)}
+                onChange={(e) => {
+                  const nextModeId = e.target.value;
+                  setSelectedGameModeId(nextModeId);
+                  const matching = modeSettingsList.filter((m) => m.modeId === nextModeId);
+                  const { global: nextGlobal, scoped: nextScoped } = partitionPresetsByScope(
+                    matching,
+                    activeBankId
+                  );
+                  const nextVisible = [...nextGlobal, ...nextScoped];
+                  if (nextVisible.length > 0 && !nextVisible.some((m) => m.id === selectedModeId)) {
+                    onSelectMode(nextVisible[0]!.id);
+                  }
+                }}
               >
                 {availableGameModes.map((gm) => (
                   <option key={gm.id} value={gm.id}>
@@ -612,9 +632,18 @@ export function HostStage({
                     ))}
                   </optgroup>
                 )}
+                {visibleModes.length === 0 && (
+                  <option value="">No presets for this mode</option>
+                )}
               </select>
             </div>
           </div>
+
+          {visibleModes.length === 0 && (
+            <div className="banner-info" style={{ marginTop: 4 }}>
+              No saved presets match this Quiz Mode yet. Open Question Editor → Mode &amp; Time to create one.
+            </div>
+          )}
 
           {banks.length === 0 && (
             <div className="banner-info" style={{ marginTop: 4 }}>
@@ -637,7 +666,7 @@ export function HostStage({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={banks.length === 0 || creatingRoom}
+            disabled={banks.length === 0 || visibleModes.length === 0 || creatingRoom}
             onClick={() => void handleLaunchRoom()}
           >
             {creatingRoom ? "Connecting to Server..." : "Create Room & Open Lobby"}
@@ -803,19 +832,18 @@ export function HostStage({
             <div
               className="timer-bar-fill"
               style={{
-                width: `${
-                  engineState.questionEndsAtMs && engineState.questionStartedAtMs
-                    ? Math.min(
-                        100,
-                        Math.max(
-                          0,
-                          (remainingMs /
-                            Math.max(1, engineState.questionEndsAtMs - engineState.questionStartedAtMs)) *
-                            100
-                        )
-                      )
-                    : 0
-                }%`,
+                width: `${engineState.questionEndsAtMs && engineState.questionStartedAtMs
+                  ? Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      (remainingMs /
+                        Math.max(1, engineState.questionEndsAtMs - engineState.questionStartedAtMs)) *
+                      100
+                    )
+                  )
+                  : 0
+                  }%`,
               }}
             />
           </div>

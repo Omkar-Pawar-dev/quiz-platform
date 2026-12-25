@@ -50,11 +50,12 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A Fix 3 | Aligned `ScoringEditor` & `ModeEditor` controls, 3-col timers, left checkboxes, 50/50 non-scrolling override tables (`feat/fix-scoring-and-mode-layout`) | passed & pushed to `origin/dev` | `0e690d1` |
 | Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
 | Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & pushed to `origin/dev` | `26028d8` |
-| Track B1 | Live Stage mode selector on room launch screen (`feat/live-mode-selector`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
-| Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
-| Track B4 | **Team Mode**: shared team state, protocol & host lobby config (max size, allow solo) | pending | — |
-| Track B5 | **Team Mode**: student team creation/joining UI, team scoring & leaderboard/podium | pending | — |
+| Track B1 | Live Stage mode selector on room launch screen (`feat/live-mode-selector`) | passed & pushed to `origin/dev` | `5fd183c` |
+| Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard, per-player progress & end-of-race finish-time scoring | pending | — |
+| Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) | pending | — |
+| Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) | pending | — |
+| Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support | pending | — |
 | Track C1 | URL-only image guard when expecting `200+` players | pending | — |
 | Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
 | Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
@@ -321,17 +322,37 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 
 ## Planned Future Tracks (Not Yet Implemented)
 
-### Track B — New Quiz Modes
-- **Step B1: Live Stage Mode Selector (`feat/live-mode-selector`)**
-  - Move the quiz mode selector onto the **Live Stage** launch screen so hosts choose the game mode right before opening a room.
-- **Step B2: Race to Finish — Engine & Total-Quiz Timer (`feat/race-engine`)**
-  - Add `race` mode rules in `shared/modes/`, single total-quiz timer, and self-paced per-player question progression in `HostGameEngine` and `PlayerStateStore`.
+### Track B1.5 — Rewire Mode Selector & Preset Filtering (`fix/mode-preset-wiring`, Passed Locally)
+- **Live Stage (`client/src/ui/host/HostStage.tsx`):** Filtered `modeSettingsList` by the selected `Quiz Mode` (`modeId`) before `partitionPresetsByScope()`, removed Track B1's blind `modeId` override on room launch, auto-selected the first matching preset on mode switch, and disabled launch with an inline notice when no preset matches the selected mode.
+- **Mode Editor (`client/src/ui/host/ModeEditor.tsx`):** Restored the **Quiz Mode** selector (`#mode-id-select`) beside **Preset Name** as the preset-type switch so each saved preset's `modeId` matches its options.
+- **Architecture Docs & Tests:** Committed `DECISIONS.md` Track B architecture record + updated `PROGRESS.md`, `USER_FLOWS.md`, and `client/src/App.test.tsx`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (21 files / 61 tests: 7 `shared` / 24, 3 `signaling-server` / 6, 11 `client` / 31); `npm run build` passed.
+
+### Track B — New Quiz Modes & Orthogonal Team Format (Architecture Locked 2026-12-25)
+See `DECISIONS.md` (*Track B Architecture*) for the full rationale. Summary of locked-in design:
+- **3 orthogonal axes:** Question Sheet (`banks`) + Scoring Profile (`scoringProfiles` + `bankScoringOverrides`) + Quiz Mode/Preset (`modeSettings` keyed by `modeId`: `classic` | `race`) + ephemeral **Play Format** (`Solo` | `Teams` modifier on Live Stage, working with both modes).
+- **Backward compatibility:** All new fields optional (`teamId?`, `teamConfig?`, `teams?`, `playerProgress?`, `totalTimeLimitSec?`, `finishedAtMs?`) so existing IndexedDB records stay valid. `signaling-server/` needs zero changes.
+
+- **Step B1.5: Rewire Mode Selector & Preset Filtering (`fix/mode-preset-wiring`)**
+  - On **Live Stage**, picking `Quiz Mode` (`classic` | `race`) filters **Mode Settings** presets by `modeId` (removing Track B1's blind `modeId` override).
+  - Restore the `Quiz Mode` selector inside `ModeEditor.tsx` solely as the preset-type switch so each saved preset's `options` matches its `modeId`.
+- **Step B2: Race to Finish — Schema, Engine & Total-Quiz Timer (`feat/race-engine`)**
+  - Add `RaceModeOptions` + `raceMode` in `shared/modes/race.ts`, register in `registry.ts`, seed default `Race 5m` preset, and validate `totalTimeLimitSec` (beyond Classic's `5..300s` per-question cap) without forcing Classic `introMs`/`lateGraceMs`.
+  - Add `"RACE_ACTIVE"` phase, explicit `modeId === "race"` branch in `HostGameEngine`, per-player progress cursor (`currentQuestionIndex`, `finishedAtMs`), per-player next-question message (or payload on `ANSWER_ACK`), and per-player `WELCOME_SYNC` for mid-race reconnects.
+  - Enforce **URL-only images** on Race launch (skip Classic's `90% / 15s` `ASSET_READY` gate; block launch and list Q#s containing local `assetId` images).
+  - End-of-race scoring: reuse `ScoringProfile` (`basePoints`, `multiplier`, `baseWeight`/`timeWeight`), skip live-round FFF, calculate speed bonus from **total finish time** scaled by `correctCount / totalQuestions` (anti-gaming). Late joiners share global `raceEndsAtMs`; timer expiry / all finished / host **End Race** grades unfinished players on answered questions only (`0` finish-time speed bonus).
 - **Step B3: Race to Finish — Host Rankings & Player UI (`feat/race-ui`)**
-  - Render the live rankings-only host dashboard during Race to Finish and self-paced next-question flow on `PlayerStage.tsx`.
+  - Show mode-appropriate fields in `ModeEditor` for `classic` vs. `race`.
+  - Render the live host rankings/progress dashboard during `RACE_ACTIVE` and self-paced next-question flow on `PlayerStage.tsx` (**no mid-race correct-answer reveals**).
 - **Step B4: Team Mode — Protocol & Lobby Config (`feat/team-protocol`)**
-  - Add team data structures and DataChannel messages in `shared/`, plus host lobby controls for **max team size** and **allow solo players**.
-- **Step B5: Team Mode — Student Team UI & Scoring (`feat/team-ui`)**
-  - Let students create or join teams after joining the host, and display team-aggregated scores on the leaderboard and final podium.
+  - Add `TeamConfig` (`{ enabled, maxTeamSize, allowSolo }`), `TeamRecord`, and DataChannel messages in `shared/`.
+  - Add **Solo | Teams** toggle (`maxTeamSize`, `allowSolo`) on **Live Stage** launch screen.
+  - Enforce lobby-only create/join/switch (lock rosters on start; reconnecting players keep `teamId` via `resumeToken`), auto-delete empty teams, case-insensitive name dedupe/sanitization, atomic `maxTeamSize`, and `allowSolo: false` guard on **Start Quiz**.
+- **Step B5: Team Mode — Student Team UI, Average Scoring & Reports (`feat/team-ui`)**
+  - Let students create or join teams in `LOBBY` before start.
+  - Aggregate team scores by **average of total team members** (not just connected members, preventing disconnect-gaming) for both Classic and Race.
+  - Keep existing teams intact on **Play Again** (reset scores/answers/progress only).
+  - Extend `LeaderboardEntry`, `SessionReport`, `ReportView.tsx`, and CSV export with optional `teamConfig`/`teams` summary (`Team` CSV column only when enabled), keeping `buildPlayerScopedReport()` privacy-safe when `shareFullReport = false`.
 
 ### Track C — WebRTC Capacity & Scale (50 → 500 Players)
 - **Step C1: URL-Only Image Guard for Large Rooms (`feat/large-room-image-guard`)**

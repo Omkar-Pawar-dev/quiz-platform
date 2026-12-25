@@ -164,7 +164,7 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Quick Presets chips** (`CLASSIC_MODE_PRESETS` from `shared/modes/classic.ts`): `Classic 30s`, `Classic 60s`
   - Updates `timeLimitSec` **only** (preserves `introMs`, `lateGraceMs`, `allowEarlyEnd`, `autoAdvance`, `autoAdvanceDelaySec`).
 - **Mode & Timing Controls**
-  - Preset Name (with hint that Quiz Mode is chosen on **Live Stage** at launch), Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`).
+  - Preset Name, Quiz Mode (`listQuizModes()` — determines which mode's preset group this belongs to on **Live Stage**), Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`).
   - Checkbox: **End round early once all connected eligible players answer** (`allowEarlyEnd`).
   - Checkbox: **Auto-advance after reveal and leaderboard** (`autoAdvance`, default `false`) → reveals **Auto-advance delay (`3–30 sec`, default `7`)**.
   - **Per-Question Time Overrides table** (for `activeBank`).
@@ -186,9 +186,9 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
   - `Resume Room <code>` → restores `HostGameEngine.restoreFromSnapshot()`, reconnects signaling, sends `RECLAIM_ROOM` (or `CREATE_ROOM` with `preferredRoomCode` if server restarted).
 - **Dropdowns (2×2 grid):**
   - `Question Sheet` (`#launch-bank`)
-  - `Quiz Mode` (`#launch-game-mode`) — populated from `listQuizModes()`; overrides `modeId` on an ephemeral launch copy without mutating saved presets
+  - `Quiz Mode` (`#launch-game-mode`) — populated from `listQuizModes()`; filters `Mode Settings` to presets matching the selected `modeId` (no blind `modeId` override)
   - `Scoring Profile` (`#launch-scoring`) — filtered/grouped via `partitionPresetsByScope(profiles, activeBankId)`
-  - `Mode Settings` (`#launch-mode`) — filtered/grouped via `partitionPresetsByScope(modeSettingsList, activeBankId)`
+  - `Mode Settings` (`#launch-mode`) — filtered by selected `Quiz Mode` (`modeId`) and grouped via `partitionPresetsByScope(..., activeBankId)`
 - **`Create Room & Open Lobby` button**
   - Merges `bankScoringOverrides` for the selected sheet into an **ephemeral session profile copy** (reusable presets stay untouched).
   - Opens WebSocket to signaling server (cold-start banner if Render free instance is waking up), sends `CREATE_ROOM`, fetches ICE/TURN from `/api/ice-servers`, creates `HostPeerManager` (`forceRelay` from footer Network menu) & `HostGameEngine`.
