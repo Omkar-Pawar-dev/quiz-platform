@@ -96,6 +96,36 @@ export function ReportView({ report, viewerRole, viewerPlayerId, onClose }: Repo
         </div>
       </div>
 
+      {report.teamConfig?.enabled && report.teams && report.teams.length > 0 && (
+        <>
+          <h3>Team Standings (Average Score)</h3>
+          <div className="table-scroll" style={{ marginBottom: 18 }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Team</th>
+                  <th>Avg Score</th>
+                  <th>Total Score</th>
+                  <th>Members</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.teams.map((t) => (
+                  <tr key={t.teamId}>
+                    <td>#{t.rank}</td>
+                    <td>{t.name}</td>
+                    <td><strong>{t.avgScore}</strong></td>
+                    <td>{t.totalScore}</td>
+                    <td>{t.memberCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
       <h3>Per-Contestant Summary</h3>
       <div className="table-scroll" style={{ marginBottom: 18 }}>
         <table className="data-table">
@@ -103,6 +133,7 @@ export function ReportView({ report, viewerRole, viewerPlayerId, onClose }: Repo
             <tr>
               <th>Rank</th>
               <th>Nickname</th>
+              {report.teamConfig?.enabled && <th>Team</th>}
               <th>Total Score</th>
               <th>Correct</th>
               <th>Unanswered</th>
@@ -114,6 +145,7 @@ export function ReportView({ report, viewerRole, viewerPlayerId, onClose }: Repo
               <tr key={c.playerId}>
                 <td>#{c.rank}</td>
                 <td>{c.nickname}</td>
+                {report.teamConfig?.enabled && <td>{c.teamName ?? "Solo"}</td>}
                 <td>
                   <strong>{c.totalScore}</strong>
                 </td>

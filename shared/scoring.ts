@@ -28,6 +28,8 @@ import {
   type QuestionOption,
   type QuestionReveal,
   type RoundInput,
+  type TeamLeaderboardEntry,
+  type TeamRecord,
   type ScoringProfile,
   type SubmissionRecord,
 } from "./types.js";
@@ -1250,4 +1252,47 @@ export function buildLeaderboardSync(
     top: ranked.slice(0, topN),
     self: ranked.find((entry) => entry.playerId === targetPlayerId) ?? null,
   };
+}
+
+/**
+ * Ranks teams by the AVERAGE score of ALL registered team members
+ * (including disconnected members, preventing disconnect-gaming).
+ */
+export function rankTeamLeaderboard(
+  teams: TeamRecord[],
+  players: PlayerRecord[]
+): TeamLeaderboardEntry[] {
+  const playerById = new Map(players.map((p) => [p.playerId, p]));
+  const raw = teams.map((team) => {
+    const members = team.memberIds
+      .map((id) => playerById.get(id))
+      .filter((p): p is PlayerRecord => Boolean(p));
+    const memberCount = members.length;
+    const totalScore = members.reduce((sum, p) => sum + p.score, 0);
+    const avgScore = memberCount > 0 ? Math.round(totalScore / memberCount) : 0;
+    const connectedCount = members.filter((p) => p.connected).length;
+    const correctCount = members.reduce((sum, p) => sum + p.correctCount, 0);
+    const totalCorrectTimeMs = members.reduce((sum, p) => sum + p.totalCorrectTimeMs, 0);
+    return {
+      teamId: team.teamId,
+      name: team.name,
+      avgScore,
+      totalScore,
+      memberCount,
+      connectedCount,
+      correctCount,
+      totalCorrectTimeMs,
+    };
+  });
+
+  raw.sort((a, b) => {
+    if (b.avgScore !== a.avgScore) return b.avgScore - a.avgScore;
+    if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+    if (a.totalCorrectTimeMs !== b.totalCorrectTimeMs) {
+      return a.totalCorrectTimeMs - b.totalCorrectTimeMs;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  return raw.map((entry, idx) => ({ rank: idx + 1, ...entry }));
 }

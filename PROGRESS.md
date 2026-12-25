@@ -55,7 +55,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard helper, per-player progress & end-of-race finish-time scoring (`feat/race-engine`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) (`feat/race-ui`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) (`feat/team-protocol`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support | pending | — |
+| Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support (`feat/team-ui`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track C1 | URL-only image guard when expecting `200+` players | pending | — |
 | Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
 | Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
@@ -349,6 +349,17 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Preserved team rosters across `playAgain()` and locked rosters on quiz start.
 - **Tests:** Extended `client/src/engine/hostGameEngine.test.ts` covering duplicate names, `maxTeamSize`, solo-player blocking, auto-delete, post-start lock, and `playAgain()` retention.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 66 tests: 8 `shared` / 26, 3 `signaling-server` / 6, 11 `client` / 34); `npm run build` passed.
+
+### Track B5 — Team Mode UI, Average Scoring & Reports (`feat/team-ui`, Passed Locally)
+- **Team Scoring & Reports (`shared/scoring.ts`, `shared/report.ts`, `client/src/engine/hostGameEngine.ts`, `client/src/ui/shared/ReportView.tsx`):**
+  - Added `rankTeamLeaderboard()` averaging scores over **total team members** (including offline members to prevent disconnect-gaming).
+  - Updated `buildSessionReport()` and `exportSessionReportToCsv()` with optional `teamConfig` / `teams` summary and conditional `Team` CSV column when enabled (`buildPlayerScopedReport()` remains privacy-safe).
+  - Updated `ReportView.tsx` to display **Team Standings** and the `Team` column when team mode was enabled.
+- **Host & Player UI (`client/src/ui/host/HostStage.tsx`, `client/src/ui/player/PlayerStage.tsx`):**
+  - Added orthogonal **Play Format** (`Solo` | `Teams`) launch config (`maxTeamSize`, `allowSolo`), lobby team rosters with solo-player start guard, and **Team Standings** / **Team Podium** views.
+  - Added student lobby UI to create, join, and leave teams with inline error feedback for full or duplicate team names.
+- **Tests:** Added team-average and Team CSV column test in `shared/report.test.ts`.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 67 tests: 8 `shared` / 27, 3 `signaling-server` / 6, 11 `client` / 34); `npm run build` passed.
 
 ## Planned Future Tracks (Not Yet Implemented)
 

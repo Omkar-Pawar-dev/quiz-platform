@@ -174,6 +174,7 @@ export function PlayerStage({
   const [fillText, setFillText] = useState("");
   const [numericText, setNumericText] = useState("");
   const [orderingIds, setOrderingIds] = useState<string[]>([]);
+  const [newTeamName, setNewTeamName] = useState("");
 
   const signalingRef = useRef<SignalingClient | null>(null);
   const peerRef = useRef<PlayerPeerClient | null>(null);
@@ -538,6 +539,88 @@ export function PlayerStage({
           <p style={{ color: "var(--text-muted)" }}>
             Waiting for the host to start the quiz...
           </p>
+
+          {state.teamConfig?.enabled && (
+            <div className="card-subtle" style={{ textAlign: "left", marginTop: 14 }}>
+              <div className="row-between" style={{ marginBottom: 8 }}>
+                <strong>Teams (max {state.teamConfig.maxTeamSize})</strong>
+                {state.selfTeamId && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => peerRef.current?.sendData({ type: "LEAVE_TEAM" })}
+                  >
+                    Leave Team
+                  </button>
+                )}
+              </div>
+
+              {state.teamError && (
+                <div className="banner-error" role="alert" style={{ marginBottom: 8 }}>
+                  {state.teamError}
+                </div>
+              )}
+
+              <form
+                className="row"
+                style={{ gap: 8, marginBottom: 10 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = newTeamName.trim();
+                  if (!name) return;
+                  peerRef.current?.sendData({ type: "CREATE_TEAM", name });
+                  setNewTeamName("");
+                }}
+              >
+                <input
+                  type="text"
+                  maxLength={24}
+                  placeholder="Create a team name..."
+                  value={newTeamName}
+                  onChange={(e) => setNewTeamName(e.target.value)}
+                  style={{ flex: "1 1 160px" }}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={newTeamName.trim().length === 0}
+                >
+                  Create Team
+                </button>
+              </form>
+
+              {state.teams.length > 0 && (
+                <div style={{ display: "grid", gap: 6 }}>
+                  {state.teams.map((team) => {
+                    const isMine = state.selfTeamId === team.teamId;
+                    const isFull = team.memberIds.length >= (state.teamConfig?.maxTeamSize ?? 20);
+                    return (
+                      <div key={team.teamId} className="row-between" style={{ gap: 8 }}>
+                        <span>
+                          <strong>{team.name}</strong> ({team.memberIds.length}/
+                          {state.teamConfig?.maxTeamSize})
+                          {isMine ? " — Your team" : ""}
+                        </span>
+                        {!isMine && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={isFull}
+                            onClick={() =>
+                              peerRef.current?.sendData({ type: "JOIN_TEAM", teamId: team.teamId })
+                            }
+                          >
+                            {isFull ? "Full" : "Join"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div ref={bannerRef} />
         </div>
       )}

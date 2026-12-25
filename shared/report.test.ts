@@ -103,4 +103,69 @@ describe("report", () => {
     expect(csv).toContain("'@Bob");
     expect(csv).toContain("'=CMD() injection test");
   });
+
+  it("aggregates team scores by total member average (including offline members) and adds Team CSV column", () => {
+    const bank: QuestionBank = {
+      id: "b2",
+      schemaVersion: SCHEMA_VERSION,
+      title: "Team Quiz",
+      createdAtMs: 100,
+      updatedAtMs: 100,
+      questions: [
+        {
+          id: "q1",
+          type: "TRUE_FALSE",
+          prompt: "Water is wet",
+          trueLabel: "Yes",
+          falseLabel: "No",
+          correctValue: true,
+        },
+      ],
+    };
+
+    const p1: PlayerRecord = {
+      playerId: "p1",
+      nickname: "Alice",
+      teamId: "t1",
+      connected: true,
+      joinQuestionIndex: 0,
+      score: 1000,
+      correctCount: 1,
+      fffWins: 0,
+      totalCorrectTimeMs: 2000,
+      outcomes: {},
+    };
+    const p2: PlayerRecord = {
+      playerId: "p2",
+      nickname: "Bob",
+      teamId: "t1",
+      connected: false, // disconnected member must still count in denominator
+      joinQuestionIndex: 0,
+      score: 0,
+      correctCount: 0,
+      fffWins: 0,
+      totalCorrectTimeMs: 0,
+      outcomes: {},
+    };
+
+    const report = buildSessionReport({
+      sessionId: "s-team",
+      bank,
+      modeId: "classic",
+      players: [p1, p2],
+      createdAtMs: 100,
+      finishedAtMs: 2000,
+      teamConfig: { enabled: true, maxTeamSize: 4, allowSolo: true },
+      teams: [{ teamId: "t1", name: "Rockets", memberIds: ["p1", "p2"] }],
+    });
+
+    expect(report.teams).toHaveLength(1);
+    expect(report.teams?.[0]?.avgScore).toBe(500);
+    expect(report.teams?.[0]?.memberCount).toBe(2);
+    expect(report.contestants[0]?.teamName).toBe("Rockets");
+
+    const csv = exportSessionReportToCsv(report);
+    expect(csv.split("\r\n")[0]).toContain("Team");
+    expect(csv).toContain("Rockets");
+  });
 });
