@@ -8,12 +8,14 @@ import {
   getQuizMode,
   listQuizModes,
   partitionPresetsByScope,
+  rankTeamLeaderboard,
   type HostSessionSnapshot,
   type ModeSettings,
   type Question,
   type QuestionBank,
   type ScoringProfile,
   type SessionReport,
+  type TeamConfig,
 } from "@quiz-platform/shared";
 import { AdManager } from "../../ads/adManager.js";
 import {
@@ -71,6 +73,11 @@ export function HostStage({
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [selectedGameModeId, setSelectedGameModeId] = useState<string | null>(null);
+  const [teamConfig, setTeamConfig] = useState<TeamConfig>({
+    enabled: false,
+    maxTeamSize: 4,
+    allowSolo: true,
+  });
   const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrZoomed, setQrZoomed] = useState(false);
@@ -349,6 +356,7 @@ export function HostStage({
           modeSettings: mode,
           roomCode: msg.roomCode,
           hostToken,
+          teamConfig,
         });
         attachEngineSession(signaling, peerManager, engine);
       } else if (msg.type === "ROOM_ERROR") {
@@ -648,6 +656,63 @@ export function HostStage({
             </div>
           </div>
 
+          <div className="card-subtle" style={{ marginBottom: 14 }}>
+            <div className="row-between" style={{ flexWrap: "wrap", gap: 10 }}>
+              <div>
+                <strong>Play Format</strong>
+                <div className="field-hint">
+                  Teams works with both Classic and Race to Finish (ranked by team average score).
+                </div>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${!teamConfig.enabled ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setTeamConfig((prev) => ({ ...prev, enabled: false }))}
+                >
+                  Solo
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${teamConfig.enabled ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setTeamConfig((prev) => ({ ...prev, enabled: true }))}
+                >
+                  Teams
+                </button>
+              </div>
+            </div>
+            {teamConfig.enabled && (
+              <div className="two-col-fields" style={{ marginTop: 12 }}>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="max-team-size">Max Team Size (2–20)</label>
+                  <input
+                    id="max-team-size"
+                    type="number"
+                    min={2}
+                    max={20}
+                    value={teamConfig.maxTeamSize}
+                    onChange={(e) =>
+                      setTeamConfig((prev) => ({
+                        ...prev,
+                        maxTeamSize: Math.min(20, Math.max(2, Number(e.target.value) || 2)),
+                      }))
+                    }
+                  />
+                </div>
+                <label className="checkbox-row" style={{ alignSelf: "end", marginBottom: 6 }}>
+                  <input
+                    type="checkbox"
+                    checked={teamConfig.allowSolo}
+                    onChange={(e) =>
+                      setTeamConfig((prev) => ({ ...prev, allowSolo: e.target.checked }))
+                    }
+                  />
+                  <span>Allow solo players</span>
+                </label>
+              </div>
+            )}
+          </div>
+
           {visibleModes.length === 0 && (
             <div className="banner-info" style={{ marginTop: 4 }}>
               No saved presets match this Quiz Mode yet. Open Question Editor → Mode &amp; Time to create one.
@@ -807,10 +872,48 @@ export function HostStage({
             </div>
           )}
 
+          {engineState.teamConfig.enabled && (
+            <div className="card-subtle" style={{ marginBottom: 16 }}>
+              <div className="row-between" style={{ marginBottom: 8 }}>
+                <strong>Teams ({engineState.teams.length})</strong>
+                <span className="pill">Max {engineState.teamConfig.maxTeamSize} / team</span>
+              </div>
+              {engineState.teams.length === 0 ? (
+                <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                  Waiting for players to create or join teams...
+                </p>
+              ) : (
+                <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                  {engineState.teams.map((team) => {
+                    const memberNames = team.memberIds
+                      .map((id) => engineState.players.find((p) => p.playerId === id)?.nickname)
+                      .filter(Boolean);
+                    return (
+                      <span key={team.teamId} className="pill ok">
+                        {team.name} ({team.memberIds.length}/{engineState.teamConfig.maxTeamSize}):{" "}
+                        {memberNames.join(", ")}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {!engineState.teamConfig.allowSolo && engineState.soloConnectedCount > 0 && (
+                <div className="banner-warn" style={{ marginTop: 10, marginBottom: 0 }}>
+                  {engineState.soloConnectedCount} connected player(s) have not joined a team yet. Solo play is disabled for this room.
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             className="btn btn-primary"
-            disabled={engineState.totalQuestions === 0}
+            disabled={
+              engineState.totalQuestions === 0 ||
+              (engineState.teamConfig.enabled &&
+                !engineState.teamConfig.allowSolo &&
+                engineState.soloConnectedCount > 0)
+            }
             onClick={() => void engineRef.current?.startGame()}
           >
             Start Quiz ({engineState.totalQuestions} Questions)
@@ -1089,6 +1192,35 @@ export function HostStage({
               </button>
             </div>
           </div>
+          {engineState.teamConfig.enabled && engineState.teams.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <h3 style={{ marginTop: 0 }}>Team Standings (Average Score)</h3>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Team</th>
+                      <th>Avg Score</th>
+                      <th>Total Score</th>
+                      <th>Members</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rankTeamLeaderboard(engineState.teams, engineState.players).map((t) => (
+                      <tr key={t.teamId}>
+                        <td>#{t.rank}</td>
+                        <td>{t.name}</td>
+                        <td><strong>{t.avgScore}</strong></td>
+                        <td>{t.totalScore}</td>
+                        <td>{t.memberCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
           <div className="table-scroll">
             <table className="data-table">
               <thead>
@@ -1141,6 +1273,25 @@ export function HostStage({
               </button>
             </div>
           </div>
+
+          {engineState.teamConfig.enabled && engineState.teams.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <h3>Team Podium (Average Score)</h3>
+              <div className="podium-grid">
+                {rankTeamLeaderboard(engineState.teams, engineState.players)
+                  .slice(0, 3)
+                  .map((team) => (
+                    <div key={team.teamId} className={`podium-card rank-${team.rank}`}>
+                      <div style={{ fontSize: "1.6rem", fontWeight: 900 }}>#{team.rank}</div>
+                      <div style={{ fontSize: "1.15rem", fontWeight: 800, margin: "6px 0" }}>
+                        {team.name}
+                      </div>
+                      <div className="pill">{team.avgScore} avg pts</div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           <div className="podium-grid">
             {engineState.leaderboard.slice(0, 3).map((entry) => (

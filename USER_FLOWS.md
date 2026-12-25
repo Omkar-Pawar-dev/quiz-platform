@@ -197,6 +197,7 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Subtle `View History →` link** (shown when past reports exist) → calls `onOpenHistory()` → switches to `History` tab.
 
 ### Live Phases (`engineState.phase`)
+- **Play Format (`Solo` | `Teams`):** orthogonal session-level modifier alongside `Quiz Mode`, with `Max Team Size (2–20)` and `Allow solo players`. Works with both **Classic** and **Race to Finish**.
 - **`LOBBY`**
   - Displays Room Code, QR canvas (`qrcode`), **Copy Invite Link** (`?room=<CODE>`), connected player pills, ad banner slot (`adManager.ts`).
   - **`Start Quiz (N Questions)`** → `engine.startGame()` → enters `QUESTION_INTRO`.
@@ -276,7 +277,7 @@ Used by Host (`HostStage` PODIUM, `HistoryView`) and Player (`PlayerStage` PODIU
 | `client/src/ui/host/HostStage.tsx` | Live Stage launch screen (resume snapshot banner, 2×2 sheet/quiz-mode/profile/mode-settings dropdowns, `Create Room & Open Lobby`, `View History →` link), `LOBBY` (QR, invite link, `Start Quiz`), `QUESTION_INTRO`, `QUESTION_ACTIVE` (`End Question`), `QUESTION_REVEAL` & `LEADERBOARD` (auto-advance wall-clock countdown, `Pause`/`Resume`, manual advance), `PODIUM` (`Detailed Report`, `Play Again`, `Share full report`). |
 | `client/src/ui/host/HistoryView.tsx` | History tab: past session table, `Download All (JSON)`, `Download All (CSV)`, `View Report`. |
 | `client/src/ui/player/PlayerStage.tsx` | Player join form (`Room Code`, `Nickname`, `Back`, `Join Game`), `localStorage` identity, error banners, all 6 question input widgets, Reveal/Leaderboard/Podium views, `Detailed Report`. |
-| `client/src/ui/shared/ReportView.tsx` | Shared report modal/view used by **HostStage**, **HistoryView**, and **PlayerStage**: search/filter, CSV export, Print Report, Back. |
+| `client/src/ui/shared/ReportView.tsx` | Shared report modal/view used by **HostStage**, **HistoryView**, and **PlayerStage**: optional Team Standings & `Team` column, search/filter, CSV export, Print Report, Back. |
 | `client/src/engine/hostGameEngine.ts` | Host state machine: Classic (`LOBBY → INTRO → ACTIVE → REVEAL → LEADERBOARD → PODIUM`) and Race (`LOBBY → RACE_ACTIVE → PODIUM`, self-paced next question in `ANSWER_ACK`, global timer, `endRaceEarly`), `ANSWER_ACK` after DB write, asset chunking & 90%/15s wait (Classic only), snapshot save/restore, `autoAdvance`/`autoAdvanceDelaySec` state view, `playAgain`, report chunk broadcast. |
 | `client/src/engine/playerStateStore.ts` | Player UI state mirror (Classic + self-paced `RACE_ACTIVE` / `raceFinished`), answer-lock preservation across reconnects, asset & report chunk assembly, remaining-time calculation with clock offset. |
 | `client/src/network/signalingClient.ts` | WebSocket signaling lifecycle, exponential backoff, permanent close codes, `/api/ice-servers` fetch, `buildRtcConfiguration(iceServers, forceRelay)`. |
