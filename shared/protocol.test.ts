@@ -16,7 +16,7 @@ import {
 
 describe("protocol", () => {
   it("enforces MAX_PLAYERS and generates valid 6-char room codes", () => {
-    expect(MAX_PLAYERS).toBe(250);
+    expect(MAX_PLAYERS).toBe(500);
     for (let i = 0; i < 50; i++) {
       const code = generateRoomCode();
       expect(code).toHaveLength(6);

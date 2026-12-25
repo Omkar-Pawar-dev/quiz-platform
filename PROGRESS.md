@@ -58,8 +58,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support (`feat/team-ui`) | passed & pushed to `origin/dev` | `8d00a0d` |
 | Smoke Test | Post-deploy `scripts/smoke-test.mjs` bundle assertions for `Classic`, `Race to Finish`, `RACE_ACTIVE`, `Play Format`, `TEAM_SYNC` (`chore/smoke-test-modes`) | passed & pushed to `origin/dev` | `a832e22` |
 | Track C1 | Scale hardening: slim `TEAM_SYNC` (`TeamSummary`) + 200ms debounced batched broadcast, debounced Race snapshots/UI emit + restore reconstruction, Classic 200+ URL-only image guard toggle, top-25 live Race table + **Show all** (`feat/scale-hardening`) | passed & merged locally (not yet pushed to `origin/dev`) | `af8ad69` |
-| Track C2 | Extended load test (`tests/load/load250.ts`) covering **Classic + Race + Teams** (snapshot write count, slim `TEAM_SYNC` byte size) (`feat/capacity-test`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with load test verification | pending | — |
+| Track C2 | Extended load test (`tests/load/load250.ts`) covering **Classic + Race + Teams** (snapshot write count, slim `TEAM_SYNC` byte size) (`feat/capacity-test`) | passed & merged locally (not yet pushed to `origin/dev`) | `9145442` |
+| Track C3 | Raise `MAX_PLAYERS` from `250` to `500` with 500-player Classic + Race + Teams load test verification (`feat/max-players-500`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
@@ -386,6 +386,17 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - **Classic (250 players, 120 KB PNG):** `250 / 250` answered, 0 lost ACKs, join `p50=15.7 ms` / `p95=31.9 ms`, ACK `p50=36.0 ms` / `p95=43.2 ms`, elapsed `1.14s`, `rss=209.4 MB`, `heapUsed=72.4 MB`.
   - **Race + Teams (250 players, 250 teams, 750 answers):** `250 / 250` teams created, slim `TEAM_SYNC` max payload **`14,264 B`** (limit `32,768 B`, 250 debounced frames), in-race snapshot writes **`1`** (vs `750` unthrottled), ACK `p50=16.6 ms` / `p95=26.3 ms`, elapsed `0.81s`, `rss=279.9 MB`, `heapUsed=99.4 MB`.
 - **Unverified outside simulation:** Real-browser Edge/phone multi-peer WebRTC capacity (`50 → 250 → 500`) still requires manual hardware testing.
+
+### Track C3 — Raise `MAX_PLAYERS` to 500 (`feat/max-players-500`, Passed Locally)
+- **Files:** `shared/protocol.ts` (`MAX_PLAYERS = 500`), `shared/protocol.test.ts`, `signaling-server/roomStore.test.ts` (rejects player 501), `client/src/App.tsx`, `client/src/ui/player/PlayerStage.tsx`, `USER_FLOWS.md`.
+- **Verification:**
+  - `npm run typecheck`: passed
+  - `npm test`: passed (22 files / 67 tests: 8 `shared` / 27, 3 `signaling-server` / 6, 11 `client` / 34)
+  - `npm run build`: passed
+  - **500-Player Load Test (`npm run test:load`):**
+    - **Classic (500 players, 120 KB PNG):** `500 / 500` answered, 0 lost ACKs, join `p50=21.7 ms` / `p95=34.9 ms`, ACK `p50=87.5 ms` / `p95=96.3 ms`, elapsed `2.52s`, `rss=240.2 MB`, `heapUsed=106.0 MB`.
+    - **Race + Teams (500 players, 500 teams, 1,500 answers):** `500 / 500` teams created, slim `TEAM_SYNC` max payload **`28,514 B`** (limit `32,768 B`, 500 debounced frames), in-race snapshot writes **`1`** (vs `1,500` unthrottled), ACK `p50=53.0 ms` / `p95=62.5 ms`, elapsed `1.93s`, `rss=400.9 MB`, `heapUsed=229.8 MB`.
+- **Caveat / Future Evolution:** With **500 solo teams** using max-length 24-char team names, a single `TEAM_SYNC` frame could exceed `32 KB` (short names `T1..T500` measured `28,514 B`). Chunking `TEAM_SYNC` or sending incremental deltas is a good future hardening item if 400+ distinct teams are expected.
 
 ## Planned Future Tracks (Not Yet Implemented)
 

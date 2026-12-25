@@ -128,7 +128,7 @@ function mapSignalingError(code: SignalingErrorCode, fallback: string): string {
     case "ROOM_EXPIRED":
       return "This quiz room expired because the host was disconnected for over 5 minutes.";
     case "ROOM_FULL":
-      return "This room has reached the 250-player capacity limit.";
+      return "This room has reached the 500-player capacity limit.";
     case "NICKNAME_TAKEN":
       return "That nickname is already taken in this room. Choose another name.";
     case "RATE_LIMITED":

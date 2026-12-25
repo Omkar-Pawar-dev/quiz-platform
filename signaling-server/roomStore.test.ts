@@ -3,7 +3,7 @@ import { HOST_GRACE_MS, MAX_PLAYERS, generateSecureToken } from "@quiz-platform/
 import { RoomStore } from "./roomStore.js";
 
 describe("RoomStore", () => {
-  it("creates rooms, rejects player 251, and preserves nickname on resume", () => {
+  it("creates rooms, rejects player 501, and preserves nickname on resume", () => {
     const store = new RoomStore();
     const hostToken = generateSecureToken();
     const created = store.createRoom(hostToken, undefined, 1000);
@@ -19,11 +19,11 @@ describe("RoomStore", () => {
       expect(res.ok).toBe(true);
     }
 
-    // Player 251 rejected
-    const p251 = store.joinRoom(code, "p251", generateSecureToken(), "Player251", 1000);
-    expect(p251.ok).toBe(false);
-    if (!p251.ok) {
-      expect(p251.code).toBe("ROOM_FULL");
+    // Player 501 rejected
+    const pOverflow = store.joinRoom(code, "p501", generateSecureToken(), "Player501", 1000);
+    expect(pOverflow.ok).toBe(false);
+    if (!pOverflow.ok) {
+      expect(pOverflow.code).toBe("ROOM_FULL");
     }
 
     // Wrong token for p1 rejected

@@ -296,5 +296,5 @@ Used by Host (`HostStage` PODIUM, `HistoryView`) and Player (`PlayerStage` PODIU
 | `shared/csvBank.ts` | CSV question-bank parser, validator, import builder, formula-safe exporter, template. |
 | `shared/timerSync.ts` | `computeQuestionEndsAtMs`, `clampElapsedMs`, `computeRemainingMs`, `estimateClockOffsetMs`. |
 | `signaling-server/server.ts` | HTTP (`/health`, `/api/ice-servers`) & WS (`/ws`) relay, CORS/Origin checks, rate limits, heartbeat, identity enforcement. |
-| `signaling-server/roomStore.ts` | In-memory rooms, 250-player cap, token auth, unique nicknames, 5-minute host disconnect grace, reclaim & expiry. |
+| `signaling-server/roomStore.ts` | In-memory rooms, 500-player cap, token auth, unique nicknames, 5-minute host disconnect grace, reclaim & expiry. |
 | `signaling-server/iceConfig.ts` | Metered TURN credential fetch (5m cache, 5s timeout, STUN fallback, secret redaction). |

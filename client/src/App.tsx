@@ -232,7 +232,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                   <div className="card-eyebrow">For Hosts</div>
                   <h2 style={{ marginTop: 0, marginBottom: 6 }}>Host a Quiz</h2>
                   <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
-                    Build or import question sheets, customize points and timers, and host up to 250
+                    Build or import question sheets, customize points and timers, and host up to 500
                     players directly in your browser.
                   </p>
                 </div>
