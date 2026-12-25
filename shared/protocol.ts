@@ -9,7 +9,7 @@ import type {
   QuestionReveal,
   QuestionType,
   TeamConfig,
-  TeamRecord,
+  TeamSummary,
 } from "./types.js";
 
 export const MAX_PLAYERS = 250;
@@ -233,7 +233,7 @@ export type DataChannelMessage =
   | {
       type: "TEAM_SYNC";
       teamConfig: TeamConfig;
-      teams: TeamRecord[];
+      teams: TeamSummary[];
       selfTeamId: string | null;
     }
   | { type: "TEAM_ERROR"; message: string }
@@ -1032,29 +1032,21 @@ function validateTeamConfig(input: unknown): TeamConfig | null {
   };
 }
 
-function validateTeamRecord(input: unknown): TeamRecord | null {
+function validateTeamSummary(input: unknown): TeamSummary | null {
   if (!isPlainObject(input) || hasDangerousKeys(input)) {
     return null;
   }
   if (
     !isNonEmptyString(input.teamId, MAX_ID_LEN) ||
     !isNonEmptyString(input.name, 40) ||
-    !Array.isArray(input.memberIds) ||
-    input.memberIds.length > 20
+    !isNonNegativeInt(input.memberCount)
   ) {
     return null;
-  }
-  const memberIds: string[] = [];
-  for (const id of input.memberIds) {
-    if (!isNonEmptyString(id, MAX_ID_LEN)) {
-      return null;
-    }
-    memberIds.push(id);
   }
   return {
     teamId: input.teamId,
     name: input.name,
-    memberIds,
+    memberCount: input.memberCount,
   };
 }
 
@@ -1326,9 +1318,9 @@ export function validateDataChannelMessage(input: unknown): DataChannelMessage |
       if (!teamConfig || !Array.isArray(input.teams) || input.teams.length > MAX_PLAYERS) {
         return null;
       }
-      const teams: TeamRecord[] = [];
+      const teams: TeamSummary[] = [];
       for (const t of input.teams) {
-        const validated = validateTeamRecord(t);
+        const validated = validateTeamSummary(t);
         if (!validated) return null;
         teams.push(validated);
       }

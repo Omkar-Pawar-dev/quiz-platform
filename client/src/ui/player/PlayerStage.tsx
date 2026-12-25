@@ -593,11 +593,11 @@ export function PlayerStage({
                 <div style={{ display: "grid", gap: 6 }}>
                   {state.teams.map((team) => {
                     const isMine = state.selfTeamId === team.teamId;
-                    const isFull = team.memberIds.length >= (state.teamConfig?.maxTeamSize ?? 20);
+                    const isFull = team.memberCount >= (state.teamConfig?.maxTeamSize ?? 20);
                     return (
                       <div key={team.teamId} className="row-between" style={{ gap: 8 }}>
                         <span>
-                          <strong>{team.name}</strong> ({team.memberIds.length}/
+                          <strong>{team.name}</strong> ({team.memberCount}/
                           {state.teamConfig?.maxTeamSize})
                           {isMine ? " — Your team" : ""}
                         </span>

@@ -85,7 +85,7 @@ export const raceMode: QuizMode<RaceModeOptions> = {
   },
 };
 
-export function findRaceLocalImageQuestions(questions: Question[]): number[] {
+export function findLocalImageQuestions(questions: Question[]): number[] {
   const offending: number[] = [];
   questions.forEach((q, idx) => {
     if (q.image && "assetId" in q.image && q.image.assetId) {
@@ -94,6 +94,8 @@ export function findRaceLocalImageQuestions(questions: Question[]): number[] {
   });
   return offending;
 }
+
+export const findRaceLocalImageQuestions = findLocalImageQuestions;
 
 export interface RaceSessionScoringInput {
   bank: QuestionBank;

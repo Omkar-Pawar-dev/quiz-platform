@@ -18,6 +18,7 @@ import {
   type SubmissionRecord,
   type TeamConfig,
   type TeamRecord,
+  type TeamSummary,
   AUTO_ADVANCE_DEFAULT_SEC,
   RACE_TOTAL_TIME_DEFAULT_SEC,
   buildLeaderboardSync,
@@ -135,6 +136,9 @@ export class HostGameEngine {
   private introImageWaitTimer: ReturnType<typeof setTimeout> | null = null;
   private introMinElapsed = false;
   private roundTimer: ReturnType<typeof setTimeout> | null = null;
+  private teamSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private snapshotDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private emitStateTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
 
   private readonly stateListeners = new Set<(view: HostEngineStateView) => void>();
@@ -189,6 +193,32 @@ export class HostGameEngine {
     engine.answersByQuestionId = cloneFrozen(snapshot.answersByQuestionId);
     engine.gradedQuestionIds = new Set(snapshot.gradedQuestionIds);
     engine.playerProgress = snapshot.playerProgress ? cloneFrozen(snapshot.playerProgress) : {};
+    // Reconstruct missing Race progress from per-answer writes in case a debounced snapshot lagged
+    if (engine.phase === "RACE_ACTIVE") {
+      for (const pid of Object.keys(engine.players)) {
+        let answeredCount = 0;
+        let lastReceivedAtMs = 0;
+        for (const q of engine.bank.questions) {
+          const sub = engine.answersByQuestionId[q.id]?.[pid];
+          if (sub) {
+            answeredCount += 1;
+            if (sub.receivedAtMs > lastReceivedAtMs) lastReceivedAtMs = sub.receivedAtMs;
+          } else {
+            break;
+          }
+        }
+        const existing = engine.playerProgress[pid];
+        if (!existing || answeredCount > existing.currentQuestionIndex) {
+          engine.playerProgress[pid] = {
+            currentQuestionIndex: answeredCount,
+            finishedAtMs:
+              answeredCount >= engine.bank.questions.length
+                ? existing?.finishedAtMs ?? (lastReceivedAtMs || engine.nowFn())
+                : null,
+          };
+        }
+      }
+    }
     engine.teamConfig = snapshot.teamConfig
       ? cloneFrozen(snapshot.teamConfig)
       : { enabled: false, maxTeamSize: 4, allowSolo: true };
@@ -771,23 +801,61 @@ export class HostGameEngine {
     }
   }
 
+  private toTeamSummaries(): TeamSummary[] {
+    return Object.values(this.teams).map((t) => ({
+      teamId: t.teamId,
+      name: t.name,
+      memberCount: t.memberIds.length,
+    }));
+  }
+
   private sendTeamSyncToPeer(playerId: string): void {
     const player = this.players[playerId];
     this.transport.sendToPeer(playerId, {
       type: "TEAM_SYNC",
       teamConfig: cloneFrozen(this.teamConfig),
-      teams: cloneFrozen(Object.values(this.teams)),
+      teams: this.toTeamSummaries(),
       selfTeamId: player?.teamId ?? null,
     });
   }
 
   private broadcastTeamSync(): void {
-    const connectedIds = Object.values(this.players)
-      .filter((p) => p.connected)
-      .map((p) => p.playerId);
-    for (const pid of connectedIds) {
-      this.sendTeamSyncToPeer(pid);
-    }
+    if (this.teamSyncTimer !== null || this.disposed) return;
+    this.teamSyncTimer = setTimeout(() => {
+      this.teamSyncTimer = null;
+      if (this.disposed) return;
+      const connectedIds = Object.values(this.players)
+        .filter((p) => p.connected)
+        .map((p) => p.playerId);
+      const teamConfig = cloneFrozen(this.teamConfig);
+      const teams = this.toTeamSummaries();
+      void this.transport.broadcastBatched(connectedIds, (pid) => ({
+        type: "TEAM_SYNC",
+        teamConfig,
+        teams,
+        selfTeamId: this.players[pid]?.teamId ?? null,
+      }));
+    }, 200);
+  }
+
+  private schedulePersistSnapshot(): void {
+    if (this.snapshotDebounceTimer !== null || this.disposed) return;
+    this.snapshotDebounceTimer = setTimeout(() => {
+      this.snapshotDebounceTimer = null;
+      if (!this.disposed) {
+        void this.persistSnapshot();
+      }
+    }, 1500);
+  }
+
+  private scheduleEmitState(): void {
+    if (this.emitStateTimer !== null || this.disposed) return;
+    this.emitStateTimer = setTimeout(() => {
+      this.emitStateTimer = null;
+      if (!this.disposed) {
+        this.emitState();
+      }
+    }, 200);
   }
 
   private removePlayerFromCurrentTeam(playerId: string): void {
@@ -1095,8 +1163,8 @@ export class HostGameEngine {
       raceFinished: finished,
     });
 
-    await this.persistSnapshot();
-    this.emitState();
+    this.schedulePersistSnapshot();
+    this.scheduleEmitState();
 
     const connected = Object.values(this.players).filter((p) => p.connected);
     if (
@@ -1555,6 +1623,18 @@ export class HostGameEngine {
   public dispose(): void {
     this.disposed = true;
     this.clearRoundTimers();
+    if (this.teamSyncTimer !== null) {
+      clearTimeout(this.teamSyncTimer);
+      this.teamSyncTimer = null;
+    }
+    if (this.snapshotDebounceTimer !== null) {
+      clearTimeout(this.snapshotDebounceTimer);
+      this.snapshotDebounceTimer = null;
+    }
+    if (this.emitStateTimer !== null) {
+      clearTimeout(this.emitStateTimer);
+      this.emitStateTimer = null;
+    }
     for (const unsub of this.unsubs) {
       unsub();
     }
