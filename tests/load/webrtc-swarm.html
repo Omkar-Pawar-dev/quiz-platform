@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebRTC Upper-Limit Swarm Harness (Local Only)</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --ok: #15803d;
+      --bad: #b91c1c;
+      --warn: #b45309;
+    }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    p.sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    label { display: grid; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    input[type="text"], input[type="number"] {
+      padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: 1px solid transparent; font-weight: 700;
+      cursor: pointer; font-size: 0.9rem;
+    }
+    button.primary { background: var(--primary); color: #fff; }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.danger { background: #fee2e2; color: var(--bad); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .stat { background: #f1f5f9; border-radius: 10px; padding: 10px; }
+    .stat .k { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+    .stat .v { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+    pre {
+      margin: 0; max-height: 280px; overflow: auto; background: #0f172a; color: #e2e8f0;
+      padding: 12px; border-radius: 8px; font-size: 0.78rem; line-height: 1.4;
+    }
+    .hint { font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Real-Browser WebRTC Swarm Harness</h1>
+      <p class="sub">
+        Opens real <code>RTCPeerConnection</code> + <code>quiz-v1</code> DataChannel peers from Microsoft Edge against a real Host room.
+        Tip: split across 2–3 Edge tabs using <strong>Start Index</strong> if a single tab hits Chromium's per-tab peer cap.
+      </p>
+    </div>
+
+    <div class="card" style="display: grid; gap: 12px;">
+      <div class="grid">
+        <label>
+          Room Code (6 chars)
+          <input id="roomCode" type="text" maxlength="6" placeholder="ABCDEF" />
+        </label>
+        <label>
+          Signaling WS URL
+          <input id="wsUrl" type="text" value="ws://localhost:8787/ws" />
+        </label>
+        <label>
+          Peer Count (this tab)
+          <input id="count" type="number" min="1" max="500" value="50" />
+        </label>
+        <label>
+          Start Index
+          <input id="startIdx" type="number" min="1" max="500" value="1" />
+        </label>
+        <label>
+          Join Spacing (ms)
+          <input id="joinDelay" type="number" min="0" max="5000" value="1050" />
+        </label>
+      </div>
+
+      <div class="row">
+        <label style="display:flex; flex-direction:row; align-items:center; gap:6px; color:var(--text);">
+          <input id="autoAnswer" type="checkbox" checked />
+          Auto-answer questions on QUESTION_START / Race next
+        </label>
+        <label style="display:flex; flex-direction:row; align-items:center; gap:6px; color:var(--text);">
+          <input id="useStun" type="checkbox" />
+          Use public STUN (leave unchecked for fast loopback/LAN testing)
+        </label>
+      </div>
+
+      <div class="row">
+        <button id="btnStart" class="primary">Start Swarm</button>
+        <button id="btnStop" class="danger" disabled>Disconnect All</button>
+        <button class="secondary" data-preset="50">50</button>
+        <button class="secondary" data-preset="100">100</button>
+        <button class="secondary" data-preset="200">200</button>
+        <button class="secondary" data-preset="250">250</button>
+        <button class="secondary" data-preset="350">350</button>
+        <button class="secondary" data-preset="500">500</button>
+      </div>
+      <div class="hint">
+        Signaling server rate limit is <strong>10 joins / 10s per IP</strong>. Keep <strong>Join Spacing ≥ 1050 ms</strong> when testing against the live or unmodified local signaling server (50 peers ≈ 52s, 250 peers ≈ 4.4 min).
+      </div>
+    </div>
+
+    <div class="card stats">
+      <div class="stat"><div class="k">Attempted</div><div id="sAttempted" class="v">0</div></div>
+      <div class="stat"><div class="k">Joined (WS)</div><div id="sJoined" class="v">0</div></div>
+      <div class="stat"><div class="k">DataChannel Open</div><div id="sOpen" class="v ok">0</div></div>
+      <div class="stat"><div class="k">Failed / Error</div><div id="sFailed" class="v bad">0</div></div>
+      <div class="stat"><div class="k">Rate Limited</div><div id="sRate" class="v warn">0</div></div>
+      <div class="stat"><div class="k">ACKs Received</div><div id="sAcks" class="v">0</div></div>
+      <div class="stat"><div class="k">ACK p50 (ms)</div><div id="sP50" class="v">—</div></div>
+      <div class="stat"><div class="k">ACK p95 / max</div><div id="sP95" class="v">—</div></div>
+    </div>
+
+    <div class="card">
+      <pre id="log"></pre>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const logEl = $("log");
+    const peers = [];
+    let running = false;
+    let ackLatencies = [];
+    let stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, acks: 0 };
+
+    function log(msg) {
+      const ts = new Date().toLocaleTimeString();
+      logEl.textContent += `[${ts}] ${msg}\n`;
+      if (logEl.textContent.length > 30000) {
+        logEl.textContent = logEl.textContent.slice(-20000);
+      }
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function pct(sorted, p) {
+      if (!sorted.length) return 0;
+      return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+    }
+
+    function renderStats() {
+      $("sAttempted").textContent = stats.attempted;
+      $("sJoined").textContent = stats.joined;
+      $("sOpen").textContent = stats.open;
+      $("sFailed").textContent = stats.failed;
+      $("sRate").textContent = stats.rate;
+      $("sAcks").textContent = stats.acks;
+      if (ackLatencies.length) {
+        const sorted = [...ackLatencies].sort((a, b) => a - b);
+        $("sP50").textContent = pct(sorted, 50).toFixed(1);
+        $("sP95").textContent = `${pct(sorted, 95).toFixed(1)} / ${sorted[sorted.length - 1].toFixed(1)}`;
+      } else {
+        $("sP50").textContent = "—";
+        $("sP95").textContent = "—";
+      }
+    }
+
+    function randomToken() {
+      const arr = new Uint8Array(16);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function buildAutoAnswer(q) {
+      if (!q) return null;
+      switch (q.type) {
+        case "MULTIPLE_CHOICE":
+        case "IMAGE_BASED":
+          return q.options?.[0] ? { kind: q.type, optionId: q.options[0].id } : null;
+        case "TRUE_FALSE":
+          return { kind: "TRUE_FALSE", value: true };
+        case "FILL_IN_THE_BLANK":
+          return { kind: "FILL_IN_THE_BLANK", text: "test" };
+        case "ORDERING":
+          return { kind: "ORDERING", orderedIds: (q.items || []).map((x) => x.id) };
+        case "NUMERIC":
+          return { kind: "NUMERIC", value: 0 };
+        default:
+          return null;
+      }
+    }
+
+    function spawnPeer(idx, roomCode, wsUrl, autoAnswer, useStun) {
+      const playerId = `swarm_p_${idx}_${Date.now().toString(36).slice(-4)}`;
+      const resumeToken = randomToken();
+      const nickname = `Swarm${idx}`;
+      stats.attempted++;
+      renderStats();
+
+      const ws = new WebSocket(wsUrl);
+      const pc = new RTCPeerConnection({
+        iceServers: useStun ? [{ urls: "stun:stun.l.google.com:19302" }] : [],
+      });
+      let dc = null;
+      let remoteDescSet = false;
+      const iceQueue = [];
+      let isOpen = false;
+      let submitSentAt = 0;
+
+      const entry = { ws, pc, close: () => { try { dc?.close(); } catch {} try { pc.close(); } catch {} try { ws.close(); } catch {} } };
+      peers.push(entry);
+
+      pc.onicecandidate = (ev) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: "ICE_CANDIDATE",
+            roomCode,
+            senderRole: "player",
+            playerId,
+            candidate: ev.candidate ? ev.candidate.toJSON() : null,
+          }));
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed") {
+          stats.failed++;
+          log(`Peer #${idx} RTCPeerConnection failed`);
+          renderStats();
+        }
+      };
+
+      pc.ondatachannel = (ev) => {
+        dc = ev.channel;
+        dc.onopen = () => {
+          if (!isOpen) {
+            isOpen = true;
+            stats.open++;
+            renderStats();
+          }
+          dc.send(JSON.stringify({ type: "PLAYER_HELLO", clientSentAtMs: Date.now() }));
+        };
+        dc.onclose = () => {
+          if (isOpen) {
+            isOpen = false;
+            stats.open = Math.max(0, stats.open - 1);
+            renderStats();
+          }
+        };
+        dc.onmessage = (mev) => {
+          let msg;
+          try { msg = JSON.parse(mev.data); } catch { return; }
+          if (msg.type === "ASSET_CHUNK") {
+            // Immediately signal ready for simplicity in swarm testing
+            dc.send(JSON.stringify({ type: "ASSET_READY", assetId: msg.assetId }));
+          } else if (msg.type === "QUESTION_START" && autoAnswer) {
+            const payload = buildAutoAnswer(msg.publicQuestion);
+            if (payload) {
+              submitSentAt = performance.now();
+              dc.send(JSON.stringify({
+                type: "SUBMIT_ANSWER",
+                questionId: msg.publicQuestion.id,
+                payload,
+                clientSentAtMs: Date.now(),
+              }));
+            }
+          } else if (msg.type === "ANSWER_ACK" && msg.accepted) {
+            stats.acks++;
+            if (submitSentAt) ackLatencies.push(performance.now() - submitSentAt);
+            renderStats();
+            if (autoAnswer && !msg.raceFinished && msg.nextPublicQuestion) {
+              const payload = buildAutoAnswer(msg.nextPublicQuestion);
+              if (payload) {
+                submitSentAt = performance.now();
+                dc.send(JSON.stringify({
+                  type: "SUBMIT_ANSWER",
+                  questionId: msg.nextPublicQuestion.id,
+                  payload,
+                  clientSentAtMs: Date.now(),
+                }));
+              }
+            }
+          }
+        };
+      };
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "JOIN_ROOM", roomCode, playerId, resumeToken, nickname }));
+      };
+
+      ws.onmessage = async (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.type === "JOIN_ACCEPTED") {
+          stats.joined++;
+          renderStats();
+        } else if (msg.type === "SDP_OFFER") {
+          try {
+            await pc.setRemoteDescription({ type: "offer", sdp: msg.sdp });
+            remoteDescSet = true;
+            while (iceQueue.length) {
+              await pc.addIceCandidate(iceQueue.shift());
+            }
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            ws.send(JSON.stringify({
+              type: "SDP_ANSWER",
+              roomCode,
+              playerId,
+              sdp: answer.sdp,
+            }));
+          } catch (err) {
+            stats.failed++;
+            log(`Peer #${idx} SDP error: ${err?.message || err}`);
+            renderStats();
+          }
+        } else if (msg.type === "ICE_CANDIDATE" && msg.senderRole === "host") {
+          try {
+            if (remoteDescSet) {
+              await pc.addIceCandidate(msg.candidate || null);
+            } else {
+              iceQueue.push(msg.candidate || null);
+            }
+          } catch {}
+        } else if (msg.type === "ROOM_ERROR") {
+          if (msg.code === "RATE_LIMITED") {
+            stats.rate++;
+          } else {
+            stats.failed++;
+          }
+          log(`Peer #${idx} ROOM_ERROR ${msg.code}: ${msg.message}`);
+          renderStats();
+        }
+      };
+
+      ws.onerror = () => {
+        stats.failed++;
+        renderStats();
+      };
+    }
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("count").value = btn.getAttribute("data-preset");
+      });
+    });
+
+    $("btnStart").addEventListener("click", async () => {
+      const roomCode = $("roomCode").value.trim().toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(roomCode)) {
+        log("Enter a valid 6-character room code first.");
+        return;
+      }
+      const wsUrl = $("wsUrl").value.trim();
+      const count = Math.max(1, Math.min(500, Number($("count").value) || 50));
+      const startIdx = Math.max(1, Number($("startIdx").value) || 1);
+      const joinDelay = Math.max(0, Number($("joinDelay").value) || 0);
+      const autoAnswer = $("autoAnswer").checked;
+      const useStun = $("useStun").checked;
+
+      running = true;
+      $("btnStart").disabled = true;
+      $("btnStop").disabled = false;
+      log(`Starting swarm: ${count} peers (Swarm${startIdx}..Swarm${startIdx + count - 1}) -> room ${roomCode} (${wsUrl}), delay=${joinDelay}ms`);
+
+      for (let i = 0; i < count && running; i++) {
+        spawnPeer(startIdx + i, roomCode, wsUrl, autoAnswer, useStun);
+        if (joinDelay > 0 && i < count - 1) {
+          await new Promise((r) => setTimeout(r, joinDelay));
+        }
+      }
+      log("All spawn calls dispatched.");
+    });
+
+    $("btnStop").addEventListener("click", () => {
+      running = false;
+      while (peers.length) peers.pop().close();
+      stats = { attempted: 0, joined: 0, open: 0, failed: 0, rate: 0, acks: 0 };
+      ackLatencies = [];
+      renderStats();
+      $("btnStart").disabled = false;
+      $("btnStop").disabled = true;
+      log("Disconnected all swarm peers.");
+    });
+  </script>
+</body>
+</html>
