@@ -12,7 +12,7 @@ import type {
   TeamSummary,
 } from "./types.js";
 
-export const MAX_PLAYERS = 250;
+export const MAX_PLAYERS = 500;
 export const MAX_PENDING_SETUPS = 10;
 export const MAX_MESSAGE_BYTES = 32 * 1024;
 export const BUFFERED_AMOUNT_PAUSE_BYTES = 1_048_576;
