@@ -122,6 +122,25 @@ npm run build
 
 For the full environment-variable and deployment guide, see [**SELF_HOSTING.md**](SELF_HOSTING.md).
 
+### Load & Real-Browser WebRTC Swarm Testing (`dev` only)
+
+These tools live in [`tests/load/`](tests/load) and are excluded from public `master`:
+
+- **Automated simulated load test (Classic + Race + Teams, up to 500 peers):**
+  ```powershell
+  npm run test:load
+  ```
+- **Real-browser WebRTC Swarm Harness (Microsoft Edge / Chrome):**
+  ```powershell
+  # Terminal 1: allow swarm origin in signaling server CORS
+  $env:CORS_ORIGIN="http://localhost:5173,http://localhost:5174"
+  npm run dev
+
+  # Terminal 2: start the swarm UI at http://localhost:5174/
+  npm run test:swarm
+  ```
+  Open the Host Studio (`http://localhost:5173/?host=1`), create a room, then paste the 6-character code into `http://localhost:5174/`. Supports **Classic**, **Race to Finish**, and **Team Mode** (auto-creates/joins teams up to `maxTeamSize`). Keep **Join Spacing ≥ 1050 ms** to stay under the `10 joins / 10s per IP` rate limit, and split across multiple tabs using **Start Index** if needed.
+
 ---
 
 ## Project Structure
@@ -131,6 +150,7 @@ For the full environment-variable and deployment guide, see [**SELF_HOSTING.md**
 | [`client/`](client) | React 18 + Vite app, host/player UI, IndexedDB storage, WebRTC networking |
 | [`signaling-server/`](signaling-server) | In-memory rooms, WebSocket signaling, ICE/TURN configuration |
 | [`shared/`](shared) | Types, protocol validation, timer sync, scoring, modes, reporting, CSV tools |
+| [`tests/load/`](tests/load) | `dev`-only simulated load test (`load250.ts`) and real-browser WebRTC swarm harness (`webrtc-swarm.html`, `serve-swarm.mjs`) |
 
 ---
 

@@ -72,6 +72,7 @@ function transformFileContent(relPosix, content) {
     if (pkg.scripts && typeof pkg.scripts === "object") {
       delete pkg.scripts.test;
       delete pkg.scripts["test:load"];
+      delete pkg.scripts["test:swarm"];
     }
     if (pkg.devDependencies && typeof pkg.devDependencies === "object") {
       for (const dep of EXCLUDED_TEST_DEPS) {
