@@ -537,4 +537,26 @@ describe("Host Editors (Step 5.1)", () => {
     fireEvent.click(dragBar);
     expect(screen.getByRole("dialog", { name: "Questions sections" })).toBeTruthy();
   });
+
+  it("hides optional image inputs behind + Image button for non-IMAGE_BASED questions", () => {
+    const db = new QuizDb(`test-image-toggle-${Date.now()}`);
+    render(
+      <QuestionEditor
+        db={db}
+        banks={[]}
+        selectedBankId={null}
+        onSelectBank={() => {}}
+        onBanksChanged={() => {}}
+      />
+    );
+
+    expect(screen.queryByPlaceholderText("https://...")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "+ Image" }));
+    expect(screen.getByPlaceholderText("https://...")).toBeTruthy();
+    expect(screen.getByText("Upload Image")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Optional description...")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide Image" }));
+    expect(screen.queryByPlaceholderText("https://...")).toBeNull();
+  });
 });
