@@ -271,8 +271,8 @@ Used by Host (`HostStage` PODIUM, `HistoryView`) and Player (`PlayerStage` PODIU
 | `client/src/ui/host/HistoryView.tsx` | History tab: past session table, `Download All (JSON)`, `Download All (CSV)`, `View Report`. |
 | `client/src/ui/player/PlayerStage.tsx` | Player join form (`Room Code`, `Nickname`, `Back`, `Join Game`), `localStorage` identity, error banners, all 6 question input widgets, Reveal/Leaderboard/Podium views, `Detailed Report`. |
 | `client/src/ui/shared/ReportView.tsx` | Shared report modal/view used by **HostStage**, **HistoryView**, and **PlayerStage**: search/filter, CSV export, Print Report, Back. |
-| `client/src/engine/hostGameEngine.ts` | Host state machine (`LOBBY → INTRO → ACTIVE → REVEAL → LEADERBOARD → PODIUM`), `ANSWER_ACK` after DB write, asset chunking & 90%/15s wait, snapshot save/restore, `autoAdvance`/`autoAdvanceDelaySec` state view, `playAgain`, report chunk broadcast. |
-| `client/src/engine/playerStateStore.ts` | Player UI state mirror, answer-lock preservation across reconnects, asset & report chunk assembly, remaining-time calculation with clock offset. |
+| `client/src/engine/hostGameEngine.ts` | Host state machine: Classic (`LOBBY → INTRO → ACTIVE → REVEAL → LEADERBOARD → PODIUM`) and Race (`LOBBY → RACE_ACTIVE → PODIUM`, self-paced next question in `ANSWER_ACK`, global timer, `endRaceEarly`), `ANSWER_ACK` after DB write, asset chunking & 90%/15s wait (Classic only), snapshot save/restore, `autoAdvance`/`autoAdvanceDelaySec` state view, `playAgain`, report chunk broadcast. |
+| `client/src/engine/playerStateStore.ts` | Player UI state mirror (Classic + self-paced `RACE_ACTIVE` / `raceFinished`), answer-lock preservation across reconnects, asset & report chunk assembly, remaining-time calculation with clock offset. |
 | `client/src/network/signalingClient.ts` | WebSocket signaling lifecycle, exponential backoff, permanent close codes, `/api/ice-servers` fetch, `buildRtcConfiguration(iceServers, forceRelay)`. |
 | `client/src/network/hostPeerManager.ts` | Host WebRTC peer mesh (`MAX_PENDING_SETUPS = 10`, batched broadcasts, backpressure, `forceRelay` ICE policy). |
 | `client/src/network/playerPeerClient.ts` | Player WebRTC connection, ICE candidate queue, 5s `PING`/`PONG` clock sync, auto-rejoin, `forceRelay` ICE policy. |
@@ -281,7 +281,8 @@ Used by Host (`HostStage` PODIUM, `HistoryView`) and Player (`PlayerStage` PODIU
 | `shared/types.ts` | All shared TypeScript interfaces (`Question`, `PublicQuestion`, `ScoringProfile`, `ModeSettings`, `ClassicModeOptions`, `scopedBankId`, `SessionReport`, snapshots). |
 | `shared/scoring.ts` | Question/bank/profile validation, `SCORING_PRESETS`, `computeScorePoints`, `computeFffBonus`, `gradeRoundAnswers`, `rankLeaderboard`, `toPublicQuestion`, `findDuplicateGlobalScoringProfile`, `partitionPresetsByScope`. |
 | `shared/modes/classic.ts` | `CLASSIC_MODE_PRESETS`, `AUTO_ADVANCE_*` constants, `classicMode` validation, `canAnswer`, `shouldEndRound`, `scoreRound`, `afterRound`. |
-| `shared/modes/registry.ts` | `getQuizMode`, `listQuizModes`, `createDefaultModeSettings`, `createPresetModeSettings`, `validateModeSettings`, `findDuplicateGlobalModeSettings`. |
+| `shared/modes/race.ts` | `RACE_MODE_PRESETS`, `raceMode` plugin, `findRaceLocalImageQuestions()`, `scoreRaceSession()` (end-of-quiz accuracy-scaled finish-time speed bonus, no live FFF). |
+| `shared/modes/registry.ts` | `getQuizMode`, `listQuizModes`, `createDefaultModeSettings`, `createDefaultRaceModeSettings`, `createPresetModeSettings`, `validateModeSettings` (10–3600s for `race`), `findDuplicateGlobalModeSettings`. |
 | `shared/protocol.ts` | Room code validation/normalization, `MAX_PLAYERS`, `MAX_MESSAGE_BYTES`, `sanitizeNickname`, `isValidHttpsUrl`, signaling & DataChannel JSON validators. |
 | `shared/report.ts` | `buildSessionReport`, `buildPlayerScopedReport`, `exportSessionReportToCsv`, `exportAllSessionReportsToCsv`, `escapeCsvCell`. |
 | `shared/csvBank.ts` | CSV question-bank parser, validator, import builder, formula-safe exporter, template. |

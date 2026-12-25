@@ -5,12 +5,14 @@ import {
   isNonEmptyString,
   isPlainObject,
 } from "../protocol.js";
-import { SCHEMA_VERSION, type ClassicModeOptions, type ModeSettings } from "../types.js";
+import { SCHEMA_VERSION, type ClassicModeOptions, type ModeSettings, type RaceModeOptions } from "../types.js";
 import { CLASSIC_MODE_PRESETS, classicMode } from "./classic.js";
+import { RACE_TOTAL_TIME_DEFAULT_SEC, raceMode } from "./race.js";
 import type { QuizMode } from "./types.js";
 
 const MODE_REGISTRY: Record<string, QuizMode<unknown>> = {
   [classicMode.id]: classicMode as QuizMode<unknown>,
+  [raceMode.id]: raceMode as QuizMode<unknown>,
 };
 
 export function getQuizMode(modeId: string): QuizMode<unknown> | null {
@@ -38,6 +40,25 @@ export function createDefaultModeSettings(
     introMs: 3000,
     lateGraceMs: 500,
     options: { ...classicMode.defaultSettings },
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs,
+  };
+}
+
+export function createDefaultRaceModeSettings(
+  id = "race-3m",
+  nowMs = Date.now()
+): ModeSettings<RaceModeOptions> {
+  return {
+    id,
+    schemaVersion: SCHEMA_VERSION,
+    name: "Race 3 min",
+    modeId: raceMode.id,
+    timeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC,
+    perQuestionTimeLimitSec: {},
+    introMs: 0,
+    lateGraceMs: 500,
+    options: { totalTimeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC },
     createdAtMs: nowMs,
     updatedAtMs: nowMs,
   };
@@ -74,7 +95,12 @@ export function validateModeSettings(
   if (!mode) {
     errors.push("Unknown modeId.");
   }
-  if (!isFiniteNumber(input.timeLimitSec) || input.timeLimitSec < 5 || input.timeLimitSec > 300) {
+  const isRace = mode?.id === raceMode.id;
+  if (isRace) {
+    if (!isFiniteNumber(input.timeLimitSec) || input.timeLimitSec < 10 || input.timeLimitSec > 3600) {
+      errors.push("timeLimitSec must be between 10 and 3600 for race mode.");
+    }
+  } else if (!isFiniteNumber(input.timeLimitSec) || input.timeLimitSec < 5 || input.timeLimitSec > 300) {
     errors.push("timeLimitSec must be between 5 and 300.");
   }
   const perQuestionTimeLimitSec: Record<string, number> = {};

@@ -134,4 +134,61 @@ describe("PlayerStateStore", () => {
     });
     expect(store.getState().assetUrls["img-bad"]).toBeUndefined();
   });
+
+  it("advances self-paced Race questions on ANSWER_ACK and locks when finished", () => {
+    const store = new PlayerStateStore();
+
+    store.handleMessage({
+      type: "QUESTION_START",
+      hostNowMs: 10_000,
+      modeId: "race",
+      questionIndex: 0,
+      totalQuestions: 2,
+      questionStartedAtMs: 10_000,
+      questionEndsAtMs: 70_000,
+      publicQuestion: {
+        id: "q1",
+        type: "TRUE_FALSE",
+        prompt: "Q1",
+        trueLabel: "True",
+        falseLabel: "False",
+      },
+    });
+    expect(store.getState().phase).toBe("RACE_ACTIVE");
+    expect(store.getState().raceFinished).toBe(false);
+
+    store.markSubmitting("q1", { kind: "TRUE_FALSE", value: true });
+    store.handleMessage({
+      type: "ANSWER_ACK",
+      questionId: "q1",
+      accepted: true,
+      code: "ACCEPTED",
+      nextQuestionIndex: 1,
+      nextPublicQuestion: {
+        id: "q2",
+        type: "TRUE_FALSE",
+        prompt: "Q2",
+        trueLabel: "True",
+        falseLabel: "False",
+      },
+      raceFinished: false,
+    });
+    expect(store.getState().questionIndex).toBe(1);
+    expect(store.getState().publicQuestion?.id).toBe("q2");
+    expect(store.getState().locked).toBe(false);
+
+    store.markSubmitting("q2", { kind: "TRUE_FALSE", value: true });
+    store.handleMessage({
+      type: "ANSWER_ACK",
+      questionId: "q2",
+      accepted: true,
+      code: "ACCEPTED",
+      nextQuestionIndex: 2,
+      nextPublicQuestion: null,
+      raceFinished: true,
+    });
+    expect(store.getState().raceFinished).toBe(true);
+    expect(store.getState().locked).toBe(true);
+    expect(store.getState().publicQuestion).toBeNull();
+  });
 });
