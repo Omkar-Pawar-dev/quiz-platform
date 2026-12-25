@@ -48,7 +48,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track A Fix 1 | Neutral `base-select` dropdowns (closed chevron + clean white picker) and clickable QR zoom modal (`feat/fix-dropdowns-and-qr-zoom`) | passed & merged locally (not yet pushed to `origin/dev`) | `5d008f5` |
 | Track A Fix 2 | Compact `QuestionEditor` cards, Sheet Manager 5-btn grid, single-row image/TF inputs, `×` remove (`feat/fix-question-editor-layout`) | passed & merged locally (not yet pushed to `origin/dev`) | `104c30d` |
 | Track A Fix 3 | Aligned `ScoringEditor` & `ModeEditor` controls, 3-col timers, left checkboxes, 50/50 non-scrolling override tables (`feat/fix-scoring-and-mode-layout`) | passed & merged locally (not yet pushed to `origin/dev`) | `0e690d1` |
-| Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & merged locally (not yet pushed to `origin/dev`) | `28e9e80` |
+| Track A Fix 4 | Hide `Host a Quiz` on player navbar, **Retry Connection** on host disconnect, 5-min student **Rejoin** prompt (`feat/player-rejoin-and-header`) | passed & pushed to `origin/dev` | `28e9e80` |
+| Track A Fix 5 | Collapse optional image fields (URL, Upload, Alt) behind `+ Image` toggle next to Prompt for non-`IMAGE_BASED` questions (`feat/compact-question-image-toggle`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B1 | Live Stage mode selector on room launch screen | pending | — |
 | Track B2 | **Race to Finish**: shared mode rules, total-quiz timer & engine state machine | pending | — |
 | Track B3 | **Race to Finish**: live host rankings-only view & player self-paced UI | pending | — |
@@ -309,6 +310,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   2. Compact `QuestionEditor` cards, balanced Sheet Manager button grid, single-row Image URL/Upload/Alt inputs, aligned True/False fields, and `×` question remove button.
   3. Aligned `ScoringEditor` & `ModeEditor` preset rows, 3-column aligned Timers & Grace, left-aligned centered checkboxes, and 50/50 fixed-layout override tables without horizontal scroll.
   4. Removed `Host a Quiz` from player navbar, added **Retry Connection** on host disconnect, and added a 5-minute student **Rejoin Room** prompt after refresh (`PlayerStage.tsx`).
+  5. Collapsed optional Image URL / Upload / Alt Text fields behind a compact `+ Image` toggle button next to Prompt for non-`IMAGE_BASED` questions (`QuestionEditor.tsx`).
 
 ## Planned Future Tracks (Not Yet Implemented)
 

@@ -196,6 +196,7 @@ export function QuestionEditor({
   const [csvTitle, setCsvTitle] = useState("Imported CSV Quiz");
   const [csvResult, setCsvResult] = useState<CsvParseResult | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
+  const [expandedImageIds, setExpandedImageIds] = useState<Record<string, boolean>>({});
 
   if (activeBank && activeBank.id !== syncedPropBankId) {
     setDraft(cloneBank(activeBank));
@@ -637,83 +638,119 @@ export function QuestionEditor({
             </div>
           </div>
 
-          <div className="field">
-            <label>Prompt</label>
-            <input
-              type="text"
-              value={q.prompt}
-              maxLength={1000}
-              placeholder="Enter question prompt..."
-              onChange={(e) => updateQuestion(idx, { ...q, prompt: e.target.value })}
-            />
-          </div>
-
-          <div className="image-fields-row">
+          {q.type === "IMAGE_BASED" ? (
             <div className="field">
-              <label>Image URL (https://{q.type === "IMAGE_BASED" ? ", req." : ", opt."})</label>
-              <input
-                type="url"
-                value={q.image && "url" in q.image ? q.image.url ?? "" : ""}
-                placeholder="https://..."
-                onChange={(e) => {
-                  const val = e.target.value.trim();
-                  if (!val) {
-                    if (q.type !== "IMAGE_BASED") {
-                      const next = { ...q };
-                      delete next.image;
-                      updateQuestion(idx, next);
-                    }
-                    return;
-                  }
-                  const imageRef: AssetRef = { url: val };
-                  if (!isValidHttpsUrl(val)) {
-                    setErrors(["Image URL must start with https://"]);
-                  } else {
-                    setErrors([]);
-                  }
-                  updateQuestion(idx, { ...q, image: imageRef });
-                }}
-              />
-            </div>
-            <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
-                Upload Image
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => handleImageUpload(idx, e)}
-                  hidden
-                />
-              </label>
-              {q.image && q.type !== "IMAGE_BASED" && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    const next = { ...q };
-                    delete next.image;
-                    updateQuestion(idx, next);
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="field">
-              <label>Image Alt Text</label>
+              <label>Prompt</label>
               <input
                 type="text"
-                value={q.imageAlt ?? ""}
-                maxLength={300}
-                placeholder="Optional description..."
-                onChange={(e) => updateQuestion(idx, { ...q, imageAlt: e.target.value || undefined })}
+                value={q.prompt}
+                maxLength={1000}
+                placeholder="Enter question prompt..."
+                onChange={(e) => updateQuestion(idx, { ...q, prompt: e.target.value })}
               />
             </div>
-          </div>
-          {q.image && "assetId" in q.image && (
-            <div style={{ marginBottom: 8 }}>
-              <span className="pill ok">Uploaded image attached</span>
+          ) : (
+            <div className="prompt-with-image-row">
+              <div className="field">
+                <label>Prompt</label>
+                <input
+                  type="text"
+                  value={q.prompt}
+                  maxLength={1000}
+                  placeholder="Enter question prompt..."
+                  onChange={(e) => updateQuestion(idx, { ...q, prompt: e.target.value })}
+                />
+              </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${q.image ? "btn-primary" : "btn-secondary"}`}
+                aria-expanded={Boolean(expandedImageIds[q.id])}
+                onClick={() =>
+                  setExpandedImageIds((prev) => ({
+                    ...prev,
+                    [q.id]: !prev[q.id],
+                  }))
+                }
+              >
+                {expandedImageIds[q.id]
+                  ? "Hide Image"
+                  : q.image
+                    ? "Image ✓"
+                    : "+ Image"}
+              </button>
             </div>
+          )}
+
+          {(q.type === "IMAGE_BASED" || Boolean(expandedImageIds[q.id])) && (
+            <>
+              <div className="image-fields-row">
+                <div className="field">
+                  <label>Image URL (https://{q.type === "IMAGE_BASED" ? ", req." : ", opt."})</label>
+                  <input
+                    type="url"
+                    value={q.image && "url" in q.image ? q.image.url ?? "" : ""}
+                    placeholder="https://..."
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      if (!val) {
+                        if (q.type !== "IMAGE_BASED") {
+                          const next = { ...q };
+                          delete next.image;
+                          updateQuestion(idx, next);
+                        }
+                        return;
+                      }
+                      const imageRef: AssetRef = { url: val };
+                      if (!isValidHttpsUrl(val)) {
+                        setErrors(["Image URL must start with https://"]);
+                      } else {
+                        setErrors([]);
+                      }
+                      updateQuestion(idx, { ...q, image: imageRef });
+                    }}
+                  />
+                </div>
+                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
+                    Upload Image
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => handleImageUpload(idx, e)}
+                      hidden
+                    />
+                  </label>
+                  {q.image && q.type !== "IMAGE_BASED" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        const next = { ...q };
+                        delete next.image;
+                        updateQuestion(idx, next);
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="field">
+                  <label>Image Alt Text</label>
+                  <input
+                    type="text"
+                    value={q.imageAlt ?? ""}
+                    maxLength={300}
+                    placeholder="Optional description..."
+                    onChange={(e) => updateQuestion(idx, { ...q, imageAlt: e.target.value || undefined })}
+                  />
+                </div>
+              </div>
+              {q.image && "assetId" in q.image && (
+                <div style={{ marginBottom: 8 }}>
+                  <span className="pill ok">Uploaded image attached</span>
+                </div>
+              )}
+            </>
           )}
 
           <div className="field">
