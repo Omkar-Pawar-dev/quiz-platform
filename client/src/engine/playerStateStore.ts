@@ -12,7 +12,7 @@ import {
   type QuestionType,
   type SessionReport,
   type TeamConfig,
-  type TeamRecord,
+  type TeamSummary,
   computeRemainingMs,
   hasDangerousKeys,
   isPlainObject,
@@ -52,7 +52,7 @@ export interface PlayerStateSnapshot {
   isFinalLeaderboard: boolean;
   raceFinished: boolean;
   teamConfig: TeamConfig | null;
-  teams: TeamRecord[];
+  teams: TeamSummary[];
   selfTeamId: string | null;
   teamError: string | null;
   assetUrls: Record<string, string>;

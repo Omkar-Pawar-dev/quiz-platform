@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   computeRemainingMs,
-  findRaceLocalImageQuestions,
+  findLocalImageQuestions,
   formatCorrectAnswer,
   generateSecureToken,
   getQuizMode,
@@ -78,6 +78,8 @@ export function HostStage({
     maxTeamSize: 4,
     allowSolo: true,
   });
+  const [expectLargeRoom, setExpectLargeRoom] = useState(false);
+  const [showAllRacePlayers, setShowAllRacePlayers] = useState(false);
   const [engineState, setEngineState] = useState<HostEngineStateView | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrZoomed, setQrZoomed] = useState(false);
@@ -501,10 +503,9 @@ export function HostStage({
       ? selectedModeId!
       : visibleModes[0]?.id ?? "";
 
-    const raceLocalImageQs =
-      effectiveGameModeId === "race" && activeBank
-        ? findRaceLocalImageQuestions(activeBank.questions)
-        : [];
+    const localImageQs = activeBank ? findLocalImageQuestions(activeBank.questions) : [];
+    const blockForLocalImages =
+      localImageQs.length > 0 && (effectiveGameModeId === "race" || expectLargeRoom);
 
     return (
       <div>
@@ -719,11 +720,31 @@ export function HostStage({
             </div>
           )}
 
-          {raceLocalImageQs.length > 0 && (
+          {localImageQs.length > 0 && (
             <div className="banner-warn" role="alert" style={{ marginTop: 4 }}>
-              <strong>Race to Finish requires HTTPS image URLs.</strong> Question(s){" "}
-              {raceLocalImageQs.map((n) => `#${n}`).join(", ")} use local uploaded images. Replace them with HTTPS URLs in Question Editor to launch Race mode.
+              {effectiveGameModeId === "race" ? (
+                <>
+                  <strong>Race to Finish requires HTTPS image URLs.</strong> Question(s){" "}
+                  {localImageQs.map((n) => `#${n}`).join(", ")} use local uploaded images. Replace them with HTTPS URLs in Question Editor to launch Race mode.
+                </>
+              ) : (
+                <>
+                  <strong>Local uploaded images detected</strong> on question(s){" "}
+                  {localImageQs.map((n) => `#${n}`).join(", ")}. For large rooms (200+ players), use HTTPS URLs to avoid high host upload bandwidth and TURN relay usage.
+                </>
+              )}
             </div>
+          )}
+
+          {effectiveGameModeId !== "race" && localImageQs.length > 0 && (
+            <label className="checkbox-row" style={{ marginBottom: 12 }}>
+              <input
+                type="checkbox"
+                checked={expectLargeRoom}
+                onChange={(e) => setExpectLargeRoom(e.target.checked)}
+              />
+              <span>Expecting 200+ players (require HTTPS image URLs)</span>
+            </label>
           )}
 
           {banks.length === 0 && (
@@ -750,7 +771,7 @@ export function HostStage({
             disabled={
               banks.length === 0 ||
               visibleModes.length === 0 ||
-              raceLocalImageQs.length > 0 ||
+              blockForLocalImages ||
               creatingRoom
             }
             onClick={() => void handleLaunchRoom()}
@@ -988,6 +1009,7 @@ export function HostStage({
                     if (fa !== null && fb !== null) return fa - fb;
                     return (pb?.currentQuestionIndex ?? 0) - (pa?.currentQuestionIndex ?? 0);
                   })
+                  .slice(0, showAllRacePlayers ? engineState.players.length : 25)
                   .map((p, idx) => {
                     const prog = engineState.playerProgress[p.playerId];
                     const answered = prog?.currentQuestionIndex ?? 0;
@@ -1017,6 +1039,19 @@ export function HostStage({
               </tbody>
             </table>
           </div>
+          {engineState.players.length > 25 && (
+            <div style={{ marginTop: 10, textAlign: "right" }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowAllRacePlayers((prev) => !prev)}
+              >
+                {showAllRacePlayers
+                  ? "Show top 25"
+                  : `Show all (${engineState.players.length})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

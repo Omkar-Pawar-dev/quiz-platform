@@ -263,6 +263,12 @@ export interface TeamRecord {
   memberIds: string[];
 }
 
+export interface TeamSummary {
+  teamId: string;
+  name: string;
+  memberCount: number;
+}
+
 export interface TeamLeaderboardEntry {
   rank: number;
   teamId: string;
