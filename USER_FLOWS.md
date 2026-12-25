@@ -164,7 +164,9 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Quick Presets chips** (`CLASSIC_MODE_PRESETS` from `shared/modes/classic.ts`): `Classic 30s`, `Classic 60s`
   - Updates `timeLimitSec` **only** (preserves `introMs`, `lateGraceMs`, `allowEarlyEnd`, `autoAdvance`, `autoAdvanceDelaySec`).
 - **Mode & Timing Controls**
-  - Preset Name, Quiz Mode (`listQuizModes()` — determines which mode's preset group this belongs to on **Live Stage**), Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`).
+  - Preset Name, Quiz Mode (`classic` | `race` — determines which mode's preset group this belongs to on **Live Stage**).
+  - **Classic:** Default Time Limit (`5–300s`), Question Intro (`0–30000ms`), Late Grace (`0–10000ms`), `allowEarlyEnd`, `autoAdvance` + delay (`3–30s`), Per-Question Time Overrides table.
+  - **Race to Finish:** Quick chips (`Race 3 min`, `Race 5 min`), Total Quiz Time (`10–3600s`), Late Grace (`0–10000ms`). Classic-only fields are hidden.
   - Checkbox: **End round early once all connected eligible players answer** (`allowEarlyEnd`).
   - Checkbox: **Auto-advance after reveal and leaderboard** (`autoAdvance`, default `false`) → reveals **Auto-advance delay (`3–30 sec`, default `7`)**.
   - **Per-Question Time Overrides table** (for `activeBank`).
@@ -198,6 +200,10 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **`LOBBY`**
   - Displays Room Code, QR canvas (`qrcode`), **Copy Invite Link** (`?room=<CODE>`), connected player pills, ad banner slot (`adManager.ts`).
   - **`Start Quiz (N Questions)`** → `engine.startGame()` → enters `QUESTION_INTRO`.
+- **`RACE_ACTIVE`** (Race to Finish)
+  - Host sees global countdown timer, `Finished X / Y`, **End Race** button, and live rankings/progress table sorted by finish status → progress → finish time.
+  - Players advance through all 6 question types at their own pace (no mid-race reveals) and see a **Finished!** waiting screen until everyone finishes or the global timer expires.
+  - Launch screen blocks Race rooms when any question uses a local uploaded image (`findRaceLocalImageQuestions()`).
 - **`QUESTION_INTRO`**
   - Broadcasts `QUESTION_INTRO_MSG` and preloads/chunks local image assets (`16 KB` chunks).
   - Auto-advances to `QUESTION_ACTIVE` once `introMs` elapses **and** either 90% of connected players sent `ASSET_READY` or 15s wait cap expires.

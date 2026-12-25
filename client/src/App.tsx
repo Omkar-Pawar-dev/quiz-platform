@@ -3,6 +3,7 @@ import {
   type ModeSettings,
   type QuestionBank,
   type ScoringProfile,
+  createDefaultRaceModeSettings,
   createDefaultScoringProfile,
   createPresetModeSettings,
   normalizeRoomCode,
@@ -120,6 +121,11 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
           await db.saveModeSettings(preset);
         }
         nextModes = presets;
+      }
+      if (!nextModes.some((m) => m.modeId === "race")) {
+        const racePreset = createDefaultRaceModeSettings();
+        await db.saveModeSettings(racePreset);
+        nextModes = [...nextModes, racePreset];
       }
 
       if (cancelled) return;

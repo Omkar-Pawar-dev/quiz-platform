@@ -193,7 +193,7 @@ export function PlayerStage({
   }, []);
 
   useEffect(() => {
-    if (!state || state.phase !== "QUESTION_ACTIVE") {
+    if (!state || (state.phase !== "QUESTION_ACTIVE" && state.phase !== "RACE_ACTIVE")) {
       setRemainingMs(0);
       return;
     }
@@ -555,7 +555,19 @@ export function PlayerStage({
         </div>
       )}
 
-      {state.phase === "QUESTION_ACTIVE" && q && (
+      {state.phase === "RACE_ACTIVE" && state.raceFinished && (
+        <div className="card" style={{ textAlign: "center" }}>
+          <span className="pill ok">Finished!</span>
+          <h2 style={{ margin: "12px 0 6px" }}>You completed all {state.totalQuestions} questions</h2>
+          <p style={{ color: "var(--text-muted)" }}>
+            Waiting for other players or the race timer ({Math.ceil(remainingMs / 1000)}s left) to reveal final scores.
+          </p>
+        </div>
+      )}
+
+      {(state.phase === "QUESTION_ACTIVE" ||
+        (state.phase === "RACE_ACTIVE" && !state.raceFinished)) &&
+        q && (
         <div className="card">
           <div className="row-between">
             <span className="pill">
@@ -596,11 +608,15 @@ export function PlayerStage({
 
           {state.locked && (
             <div className="banner-info">
-              {state.lastAck
-                ? state.lastAck.accepted
-                  ? "Answer locked in! Waiting for other players..."
-                  : `Submission notice: ${state.lastAck.code}`
-                : "Sending answer to host..."}
+              {state.phase === "RACE_ACTIVE"
+                ? state.lastAck && !state.lastAck.accepted
+                  ? `Submission notice: ${state.lastAck.code}`
+                  : "Saving answer and loading next question..."
+                : state.lastAck
+                  ? state.lastAck.accepted
+                    ? "Answer locked in! Waiting for other players..."
+                    : `Submission notice: ${state.lastAck.code}`
+                  : "Sending answer to host..."}
             </div>
           )}
 
