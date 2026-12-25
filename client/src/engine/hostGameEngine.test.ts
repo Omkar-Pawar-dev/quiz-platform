@@ -286,4 +286,75 @@ describe("HostGameEngine", () => {
 
     engine.dispose();
   });
+
+  it("manages lobby teams atomically, blocks solo when allowSolo is false, locks on start, and keeps teams on Play Again", async () => {
+    let now = 1_000;
+    const db = new QuizDb(`team-engine-${Math.random().toString(36).slice(2)}`);
+    dbs.push(db);
+    const transport = new MockTransport();
+    const mode = createDefaultModeSettings();
+    mode.introMs = 10;
+    mode.timeLimitSec = 10;
+
+    const engine = new HostGameEngine({
+      db,
+      transport,
+      bank: sampleBank,
+      scoringProfile: createDefaultScoringProfile(),
+      modeSettings: mode,
+      roomCode: "TEAM01",
+      hostToken: "t".repeat(32),
+      teamConfig: { enabled: true, maxTeamSize: 2, allowSolo: false },
+      nowFn: () => now,
+    });
+
+    transport.simulateOpen("p1", "Alice");
+    transport.simulateOpen("p2", "Bob");
+    transport.simulateOpen("p3", "Cara");
+
+    // p1 creates "Alpha"; p2 tries duplicate "alpha" -> error
+    await engine.handleDataMessage("p1", { type: "CREATE_TEAM", name: "Alpha" });
+    await engine.handleDataMessage("p2", { type: "CREATE_TEAM", name: "alpha" });
+    expect(
+      transport.sent.some((s) => s.playerId === "p2" && s.msg.type === "TEAM_ERROR")
+    ).toBe(true);
+    expect(engine.getStateView().teams).toHaveLength(1);
+
+    const alphaId = engine.getStateView().teams[0]!.teamId;
+    await engine.handleDataMessage("p2", { type: "JOIN_TEAM", teamId: alphaId });
+    // Third player exceeds maxTeamSize=2
+    await engine.handleDataMessage("p3", { type: "JOIN_TEAM", teamId: alphaId });
+    expect(engine.getStateView().teams[0]!.memberIds).toEqual(["p1", "p2"]);
+    expect(engine.getStateView().soloConnectedCount).toBe(1);
+
+    // Start blocked while allowSolo=false and p3 is solo
+    await engine.startGame();
+    expect(engine.getStateView().phase).toBe("LOBBY");
+
+    // p3 creates Beta -> auto-deletes empty teams if someone leaves
+    await engine.handleDataMessage("p3", { type: "CREATE_TEAM", name: "Beta" });
+    expect(engine.getStateView().soloConnectedCount).toBe(0);
+    await engine.handleDataMessage("p3", { type: "LEAVE_TEAM" });
+    expect(engine.getStateView().teams.map((t) => t.name)).toEqual(["Alpha"]);
+    await engine.handleDataMessage("p3", { type: "CREATE_TEAM", name: "Beta" });
+
+    // Start succeeds -> teams locked
+    await engine.startGame();
+    expect(engine.getStateView().phase).toBe("QUESTION_INTRO");
+    await engine.handleDataMessage("p3", { type: "LEAVE_TEAM" });
+    expect(engine.getStateView().teams.map((t) => t.name)).toEqual(["Alpha", "Beta"]);
+
+    // Fast-forward to PODIUM and Play Again -> teams remain intact
+    now += 20;
+    await new Promise((r) => setTimeout(r, 30));
+    await engine.endQuestionEarly();
+    await engine.showLeaderboard();
+    await engine.nextQuestion();
+    expect(engine.getStateView().phase).toBe("PODIUM");
+    await engine.playAgain();
+    expect(engine.getStateView().phase).toBe("LOBBY");
+    expect(engine.getStateView().teams.map((t) => t.name)).toEqual(["Alpha", "Beta"]);
+
+    engine.dispose();
+  });
 });

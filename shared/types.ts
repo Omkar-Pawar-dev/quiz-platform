@@ -251,6 +251,30 @@ export interface GradedQuestionOutcome {
   scoreAfter: number;
 }
 
+export interface TeamConfig {
+  enabled: boolean;
+  maxTeamSize: number;
+  allowSolo: boolean;
+}
+
+export interface TeamRecord {
+  teamId: string;
+  name: string;
+  memberIds: string[];
+}
+
+export interface TeamLeaderboardEntry {
+  rank: number;
+  teamId: string;
+  name: string;
+  avgScore: number;
+  totalScore: number;
+  memberCount: number;
+  connectedCount: number;
+  correctCount: number;
+  totalCorrectTimeMs: number;
+}
+
 export interface PlayerRecord {
   playerId: string;
   nickname: string;
@@ -261,6 +285,7 @@ export interface PlayerRecord {
   fffWins: number;
   totalCorrectTimeMs: number;
   finishedAtMs?: number | null;
+  teamId?: string | null;
   outcomes: Record<string, GradedQuestionOutcome>;
 }
 
@@ -339,6 +364,8 @@ export interface HostSessionSnapshot {
   answersByQuestionId: Record<string, Record<string, SubmissionRecord>>;
   gradedQuestionIds: string[];
   playerProgress?: Record<string, RacePlayerProgress>;
+  teamConfig?: TeamConfig;
+  teams?: Record<string, TeamRecord>;
   createdAtMs: number;
   updatedAtMs: number;
 }
@@ -364,6 +391,7 @@ export interface ReportContestantSummary {
   rank: number;
   playerId: string;
   nickname: string;
+  teamName?: string;
   totalScore: number;
   correctCount: number;
   unansweredCount: number;
@@ -389,6 +417,8 @@ export interface SessionReport {
   modeId: string;
   createdAtMs: number;
   finishedAtMs: number;
+  teamConfig?: TeamConfig;
+  teams?: TeamLeaderboardEntry[];
   contestants: ReportContestantSummary[];
   questionSummaries: ReportQuestionSummary[];
 }

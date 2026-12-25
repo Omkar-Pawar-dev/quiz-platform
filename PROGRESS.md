@@ -54,7 +54,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Track B1.5 | Rewire Quiz Mode + Mode Preset filtering (`fix/mode-preset-wiring`): filter Live Stage presets by `modeId`, restore `Quiz Mode` type switch in `ModeEditor` | passed & merged locally (not yet pushed to `origin/dev`) | `3c9debb` |
 | Track B2 | **Race to Finish**: `RaceModeOptions`, `RACE_ACTIVE` phase, total-quiz timer, URL-only launch guard helper, per-player progress & end-of-race finish-time scoring (`feat/race-engine`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B3 | **Race to Finish**: mode-aware `ModeEditor` fields, live host rankings/progress view & player self-paced UI (no mid-race reveals) (`feat/race-ui`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
-| Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) | pending | — |
+| Track B4 | **Team Mode** (orthogonal **Solo \| Teams** modifier): `TeamConfig`/`TeamRecord`, protocol messages, lobby lock/validation (`maxTeamSize`, `allowSolo`) (`feat/team-protocol`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | Track B5 | **Team Mode**: student team create/join UI, team-average scoring, `Play Again` retention, team leaderboard/podium & report/CSV support | pending | — |
 | Track C1 | URL-only image guard when expecting `200+` players | pending | — |
 | Track C2 | Real-browser Edge WebRTC capacity test (`50 → 250 → 500`) & transport tuning | pending | — |
@@ -340,6 +340,15 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
   - Live `RACE_ACTIVE` dashboard showing global countdown timer, `Finished X / Y`, **End Race** button, and live progress/finish-time rankings table.
 - **Player Stage (`client/src/ui/player/PlayerStage.tsx`):** Renders self-paced `RACE_ACTIVE` question flow reusing all 6 question widgets under the global countdown timer (no mid-race reveal) and a clean **Finished!** waiting screen when `raceFinished === true`.
 - **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 65 tests: 8 `shared` / 26, 3 `signaling-server` / 6, 11 `client` / 33); `npm run build` passed.
+
+### Track B4 — Team Mode Protocol & Lobby Engine (`feat/team-protocol`, Passed Locally)
+- **Shared types (`shared/types.ts`):** Added `TeamConfig`, `TeamRecord`, `TeamLeaderboardEntry`, and optional `teamId?`, `teamConfig?`, `teams?`, and `teamName?` fields on `PlayerRecord`, `HostSessionSnapshot`, `SessionReport`, and `ReportContestantSummary`.
+- **Protocol (`shared/protocol.ts`):** Added `CREATE_TEAM`, `JOIN_TEAM`, `LEAVE_TEAM`, `TEAM_SYNC`, and `TEAM_ERROR` DataChannel messages with `sanitizeTeamName()`, spoof-field rejection, and runtime validation.
+- **Host & Player Engines (`client/src/engine/hostGameEngine.ts`, `client/src/engine/playerStateStore.ts`):**
+  - Added `LOBBY`-only team creation, joining, leaving, case-insensitive name deduplication, atomic `maxTeamSize` enforcement, empty-team auto-deletion, reconnect `TEAM_SYNC`, and `allowSolo: false` start guard.
+  - Preserved team rosters across `playAgain()` and locked rosters on quiz start.
+- **Tests:** Extended `client/src/engine/hostGameEngine.test.ts` covering duplicate names, `maxTeamSize`, solo-player blocking, auto-delete, post-start lock, and `playAgain()` retention.
+- **Verification:** `npm run typecheck` passed; `npm test` passed (22 files / 66 tests: 8 `shared` / 26, 3 `signaling-server` / 6, 11 `client` / 34); `npm run build` passed.
 
 ## Planned Future Tracks (Not Yet Implemented)
 
