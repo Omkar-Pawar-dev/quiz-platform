@@ -23,13 +23,16 @@ describe("PlayerStage", () => {
   it("validates room code & nickname on join form and keeps inputs XSS-safe", () => {
     (globalThis as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection = function () {};
     render(<PlayerStage />);
-    fireEvent.change(screen.getByLabelText("Room Code"), { target: { value: "0O1ILX" } });
-    fireEvent.change(screen.getByLabelText("Nickname (1–20 chars)"), {
+    const roomCode = screen.getByLabelText("Room code") as HTMLInputElement;
+    const nickname = screen.getByLabelText("Nickname") as HTMLInputElement;
+    fireEvent.change(roomCode, { target: { value: "0O1ILX" } });
+    fireEvent.change(nickname, {
       target: { value: "<img src=x>" },
     });
     fireEvent.click(screen.getByText("Join Game"));
 
-    expect(screen.getByRole("alert").textContent).toContain("valid 6-character room code");
+    expect(roomCode.validity.patternMismatch).toBe(true);
+    expect(nickname.value).toBe("<img src=x>");
     expect(document.querySelectorAll("img").length).toBe(0);
   });
 

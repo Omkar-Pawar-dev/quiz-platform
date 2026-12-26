@@ -168,7 +168,7 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
 
   return (
     <div className="app-shell">
-      <header className="app-header no-print">
+      <header className={`app-header no-print ${view === "landing" ? "app-header-landing" : ""}`}>
         <button type="button" className="brand" onClick={goLanding}>
           <span className="brand-badge">LIVE</span>
           <span>Quiz Platform</span>
@@ -189,75 +189,80 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
 
       <main className="app-main">
         {view === "landing" && (
-          <div>
+          <div className="landing-page">
             <section className="landing-hero">
-              <div className="hero-eyebrow">No sign-up • Peer-to-peer WebRTC</div>
-              <h1>Run Live Quizzes Anywhere</h1>
-              <p>
-                No accounts needed. Host a quiz straight from your browser or join with a
-                6-character room code or invite link.
-              </p>
-            </section>
-
-            <div className="landing-grid">
-              <div className="card landing-card">
-                <div>
-                  <div className="card-eyebrow">For Players</div>
-                  <h2 style={{ marginTop: 0, marginBottom: 6 }}>Join a Room</h2>
-                  <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
-                    Enter the 6-character code from your host&apos;s screen.
-                  </p>
-                </div>
-                <form onSubmit={handleLandingJoin}>
-                  <div className="field">
-                    <label htmlFor="landing-room-code">Room Code</label>
-                    <input
-                      id="landing-room-code"
-                      type="text"
-                      maxLength={6}
-                      placeholder="ABCDEF"
-                      value={landingCodeInput}
-                      onChange={(e) => setLandingCodeInput(e.target.value.toUpperCase())}
-                      style={{ textTransform: "uppercase", fontWeight: 800, letterSpacing: "0.14em" }}
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>
-                    Join Room
-                  </button>
-                </form>
-              </div>
-
-              <div className="card landing-card">
-                <div>
-                  <div className="card-eyebrow">For Hosts</div>
-                  <h2 style={{ marginTop: 0, marginBottom: 6 }}>Host a Quiz</h2>
-                  <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
-                    Build or import question sheets, customize points and timers, and host up to 500
-                    players directly in your browser.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-success"
-                  style={{ width: "100%" }}
-                  onClick={goHost}
-                >
-                  Open Host Studio
+              <div className="landing-copy">
+                <div className="hero-eyebrow">No accounts needed</div>
+                <h1>Bring the room together.</h1>
+                <p>
+                  Host from your browser. Players join with a six-character room code.
+                </p>
+                <button type="button" className="btn btn-primary landing-host-button" onClick={goHost}>
+                  Host a quiz
                 </button>
               </div>
-            </div>
+
+              <div className="landing-side">
+                <div className="card join-panel">
+                  <div className="card-eyebrow">Joining a game?</div>
+                  <h2>Enter your room code</h2>
+                  <p id="landing-room-code-hint">Ask your host for the six-character code.</p>
+                  <form onSubmit={handleLandingJoin}>
+                    <div className="field">
+                      <label htmlFor="landing-room-code">Room code</label>
+                      <input
+                        id="landing-room-code"
+                        type="text"
+                        maxLength={6}
+                        minLength={6}
+                        pattern="[A-HJ-KM-NP-Z2-9]{6}"
+                        title="Use the 6-character code from your host. I, L, O, 0, and 1 are not used."
+                        required
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        inputMode="text"
+                        aria-describedby="landing-room-code-hint"
+                        placeholder="ABCDEF"
+                        value={landingCodeInput}
+                        onChange={(e) => setLandingCodeInput(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                    <button type="submit" className="btn btn-primary join-button">
+                      Join quiz
+                    </button>
+                  </form>
+                </div>
+
+                <div className="quiz-scene" role="img" aria-label="Sample quiz question with four answer choices">
+                  <div className="quiz-board">
+                    <div className="quiz-board-topline">
+                      <span className="quiz-round-label">Sample round</span>
+                      <span className="quiz-round-time">00:18</span>
+                    </div>
+                    <div className="quiz-question">Which planet is the Red Planet?</div>
+                    <div className="quiz-answers">
+                      <span className="quiz-answer quiz-answer-red">Venus</span>
+                      <span className="quiz-answer quiz-answer-blue">Mars</span>
+                      <span className="quiz-answer quiz-answer-gold">Jupiter</span>
+                      <span className="quiz-answer quiz-answer-green">Mercury</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
 
             <div className="feature-strip" aria-label="How it works">
               <div className="feature-chip">
-                <strong>1. Build or Import</strong>
-                <span>Create 6 question types or import a CSV sheet in seconds.</span>
+                <strong>Build a quiz</strong>
+                <span>Write questions or import a sheet.</span>
               </div>
               <div className="feature-chip">
-                <strong>2. Share One Code</strong>
-                <span>Players scan a QR code or enter a 6-character room code.</span>
+                <strong>Share one code</strong>
+                <span>Players join from their own devices.</span>
               </div>
               <div className="feature-chip">
-                <strong>3. Private by Default</strong>
+                <strong>Keep it on your device</strong>
                 <span>Questions, answers, and reports stay in your browser.</span>
               </div>
             </div>

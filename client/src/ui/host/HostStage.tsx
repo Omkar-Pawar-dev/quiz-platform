@@ -509,9 +509,11 @@ export function HostStage({
 
     return (
       <div>
-        <div className="banner-warn">
-          <strong>Host Checklist:</strong> Run quizzes from a computer on a stable upload connection and keep this browser tab visible while hosting.
-        </div>
+        {banks.length > 0 && (
+          <div className="banner-info">
+            <strong>Before you host:</strong> Use a stable upload connection and keep this tab open during the quiz.
+          </div>
+        )}
 
         {roomError && (
           <div className="banner-error" role="alert">
@@ -554,6 +556,47 @@ export function HostStage({
           </div>
         )}
 
+        {banks.length === 0 ? (
+          <div className="card host-first-quiz">
+            <div>
+              <div className="card-eyebrow">Your first quiz</div>
+              <h2>Start with a question sheet</h2>
+              <p>
+                Add your own questions or import a CSV. Then choose a game mode and start your room.
+              </p>
+              {onOpenEditor ? (
+                <button type="button" className="btn btn-primary" onClick={onOpenEditor}>
+                  Create question sheet
+                </button>
+              ) : (
+                <p>Open Question Editor to create or import a sheet.</p>
+              )}
+            </div>
+            <ol className="host-setup-steps" aria-label="Quiz setup steps">
+              <li aria-current="step">
+                <span>1</span>
+                <div>
+                  <strong>Add questions</strong>
+                  <small>Create a sheet or import CSV</small>
+                </div>
+              </li>
+              <li>
+                <span>2</span>
+                <div>
+                  <strong>Choose how to play</strong>
+                  <small>Pick a mode, timer, and scoring</small>
+                </div>
+              </li>
+              <li>
+                <span>3</span>
+                <div>
+                  <strong>Open your room</strong>
+                  <small>Share the code or QR link</small>
+                </div>
+              </li>
+            </ol>
+          </div>
+        ) : (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Launch a Live Quiz Room</h2>
           <div className="two-col-fields" style={{ marginBottom: 14 }}>
@@ -564,7 +607,6 @@ export function HostStage({
                 value={selectedBankId ?? banks[0]?.id ?? ""}
                 onChange={(e) => onSelectBank(e.target.value)}
               >
-                {banks.length === 0 && <option value="">No saved sheets</option>}
                 {banks.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.title} ({b.questions.length} Qs)
@@ -747,29 +789,10 @@ export function HostStage({
             </label>
           )}
 
-          {banks.length === 0 && (
-            <div className="banner-info" style={{ marginTop: 4 }}>
-              You don&apos;t have any question sheets yet.{" "}
-              {onOpenEditor ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ marginLeft: 8 }}
-                  onClick={onOpenEditor}
-                >
-                  Create Question Sheet →
-                </button>
-              ) : (
-                "Open Question Editor to create or import a sheet."
-              )}
-            </div>
-          )}
-
           <button
             type="button"
             className="btn btn-primary"
             disabled={
-              banks.length === 0 ||
               visibleModes.length === 0 ||
               blockForLocalImages ||
               creatingRoom
@@ -788,6 +811,7 @@ export function HostStage({
             </p>
           )}
         </div>
+        )}
       </div>
     );
   }

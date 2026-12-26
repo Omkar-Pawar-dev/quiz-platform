@@ -23,19 +23,25 @@ describe("App routing and stages", () => {
     dbs.push(db);
 
     render(<App dbOverride={db} />);
-    expect(screen.getByText("Run Live Quizzes Anywhere")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Bring the room together." })).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: "Sample quiz question with four answer choices" }),
+    ).toBeTruthy();
+    const landingCode = screen.getByLabelText("Room code") as HTMLInputElement;
+    expect(landingCode.required).toBe(true);
+    expect(landingCode.minLength).toBe(6);
 
     // Navigate to Host Studio
-    fireEvent.click(screen.getByText("Open Host Studio"));
+    fireEvent.click(screen.getByText("Host a quiz"));
     await waitFor(() => {
-      expect(screen.getByText("Launch a Live Quiz Room")).toBeTruthy();
-      expect(screen.getByLabelText("Quiz Mode")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Start with a question sheet" })).toBeTruthy();
+      expect(screen.queryByLabelText("Quiz Mode")).toBeNull();
       expect(screen.getByText("Question Editor")).toBeTruthy();
       expect(screen.getByText("History")).toBeTruthy();
     });
 
-    // Switch into Question Editor and across its three sub-tabs
-    fireEvent.click(screen.getByText("Question Editor"));
+    // The first-time host action opens the question editor; explore its three sub-tabs.
+    fireEvent.click(screen.getByRole("button", { name: "Create question sheet" }));
     expect(screen.getByText("Questions (0)")).toBeTruthy();
     fireEvent.click(screen.getByText("Scoring"));
     expect(screen.getByText("Points & Scoring Editor")).toBeTruthy();
@@ -70,7 +76,7 @@ describe("App routing and stages", () => {
     dbs.push(db);
 
     render(<App dbOverride={db} />);
-    const roomInput = screen.getByLabelText("Room Code") as HTMLInputElement;
+    const roomInput = screen.getByLabelText("Room code") as HTMLInputElement;
     expect(roomInput.value).toBe("ABCDEF");
   });
 });

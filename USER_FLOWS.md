@@ -71,7 +71,7 @@ flowchart TD
     - *Duplicate entry point of:* Landing card **`Room Code` form + `Join Room` button** (which passes the entered code into `goPlayer(landingCodeInput)`).
 - **Landing View (`view === "landing"`)**
   - **Card 1: Join a Room** (`#landing-room-code` + `Join Room` submit button)
-    - Normalizes entered code → `goPlayer(code)` → switches to `PlayerStage` with `initialRoomCode` prefilled and `?room=<CODE>` in URL.
+    - Provides a six-character code hint and native validation for the room-code alphabet (excluding `I`, `L`, `O`, `0`, and `1`); normalizes valid input → `goPlayer(code)` → switches to `PlayerStage` with `initialRoomCode` prefilled and `?room=<CODE>` in URL.
   - **Card 2: Host a Quiz** (`Open Host Studio` button)
     - Calls `goHost()` → switches to Host Studio (`view = "host"`), sets `?host=1`, loads IndexedDB.
 - **Footer (always visible, `.no-print`)**
@@ -186,7 +186,11 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 - **Resume Interrupted Session banner** (shown if `db.getLatestSnapshot()` finds non-`PODIUM` snapshot):
   - `Discard` → deletes snapshot (`db.deleteSnapshot`).
   - `Resume Room <code>` → restores `HostGameEngine.restoreFromSnapshot()`, reconnects signaling, sends `RECLAIM_ROOM` (or `CREATE_ROOM` with `preferredRoomCode` if server restarted).
+- **First-quiz onboarding** (when no question sheets exist):
+  - Replaces the launch selectors with a three-step guide: add questions, choose how to play, then open and share the room.
+  - **`Create question sheet`** → opens Question Editor via `onOpenEditor`; if no editor callback is available, shows guidance to open it directly.
 - **Dropdowns (2×2 grid):**
+  - Shown once at least one question sheet exists:
   - `Question Sheet` (`#launch-bank`)
   - `Quiz Mode` (`#launch-game-mode`) — populated from `listQuizModes()`; filters `Mode Settings` to presets matching the selected `modeId` (no blind `modeId` override)
   - `Scoring Profile` (`#launch-scoring`) — filtered/grouped via `partitionPresetsByScope(profiles, activeBankId)`
@@ -241,7 +245,7 @@ Controls quiz mode, timers, intro/grace windows, auto-advance, and per-question 
 
 - **Join Form (`!joinedRoomCode || !state`)**
   - Checks `RTCPeerConnection` support.
-  - Inputs: `Room Code` (prefilled from `?room=` or Landing card), `Nickname` (1–20 chars, NFC-normalized via `sanitizeNickname`).
+  - Inputs: `Room code` (prefilled from `?room=` or Landing card; six-character native validation and helper text), `Nickname` (1–20 chars, NFC-normalized via `sanitizeNickname`, with helper text).
   - `Back` button → `onExitToLanding()`.
   - `Join Game` submit → loads/saves identity per room in `localStorage` (`quiz-platform-identity:<CODE>`), opens WebSocket signaling, connects WebRTC DataChannel (`forceRelay` from footer Network menu), sends `PING`/`PONG` clock sync every 5s.
   - Maps signaling errors (`ROOM_NOT_FOUND`, `ROOM_EXPIRED`, `ROOM_FULL`, `NICKNAME_TAKEN`, `RATE_LIMITED`, `INVALID_TOKEN`) to user-friendly banners.

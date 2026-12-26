@@ -414,11 +414,23 @@ export function PlayerStage({
         )}
         <form onSubmit={handleJoinSubmit}>
           <div className="field">
-            <label htmlFor="join-room-code">Room Code</label>
+            <label htmlFor="join-room-code">Room code</label>
+            <p id="join-room-code-hint" className="field-hint field-helper">
+              Use the six-character code shown on the host&apos;s screen.
+            </p>
             <input
               id="join-room-code"
               type="text"
+              required
+              minLength={6}
               maxLength={6}
+              pattern="[A-HJ-KM-NP-Z2-9]{6}"
+              title="I, L, O, 0, and 1 are not used in room codes."
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              inputMode="text"
+              aria-describedby="join-room-code-hint"
               placeholder="e.g. ABCDEF"
               value={roomInput}
               onChange={(e) => setRoomInput(e.target.value.toUpperCase())}
@@ -426,11 +438,18 @@ export function PlayerStage({
             />
           </div>
           <div className="field">
-            <label htmlFor="join-nickname">Nickname (1–20 chars)</label>
+            <label htmlFor="join-nickname">Nickname</label>
+            <p id="join-nickname-hint" className="field-hint field-helper">
+              This is the name other players will see. Use 1–20 characters.
+            </p>
             <input
               id="join-nickname"
               type="text"
+              required
+              minLength={1}
               maxLength={20}
+              autoComplete="nickname"
+              aria-describedby="join-nickname-hint"
               placeholder="Your display name"
               value={nicknameInput}
               onChange={(e) => setNicknameInput(e.target.value)}
