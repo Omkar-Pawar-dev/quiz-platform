@@ -1,0 +1,110 @@
+{
+  "skills": {
+    "ai-accessibility-audit": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "90d94c8471befa019af2ac1a25e267300772f4b7037baa9b599e7a2dd9674464",
+      "skillPath": "skills/ai-accessibility-audit/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-agent-ux": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "3fdfda1851606f1b68fbc21726b9db4e3ae9499a05d7e91957746211a04f380a",
+      "skillPath": "skills/ai-agent-ux/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-conversation-architect": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "69d41ff3e54de7a1166b795fc3b3ebd17915727d70e9699ff5a7802c1cf411bc",
+      "skillPath": "skills/ai-conversation-architect/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-error-resilience": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "da4cbc59aa6faf8d4d1bd288303870819933b7c8afeb2dee1d1183a170f62301",
+      "skillPath": "skills/ai-error-resilience/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-feedback-loops": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "fed39ad27c7766ffe47b3239fbc1364ef082da9d9f7a9ef9220d14ac4f984c7b",
+      "skillPath": "skills/ai-feedback-loops/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-journey-mapper": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "35ff75bd26382088dc61f49f0cc63be10dea09393ddbcfec8c7f41097725f9b8",
+      "skillPath": "skills/ai-journey-mapper/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-multimodal-output": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "abcae165b5d0f3d53da801deddfea6b1005387efab49ca7fcf0ff5970863d22c",
+      "skillPath": "skills/ai-multimodal-output/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-onboarding-calibration": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "cf5fb4a4eb4ce1452ecee2dc08e8858a07f8ea5d4ed05e881f34461fc79c4ab0",
+      "skillPath": "skills/ai-onboarding-calibration/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-personalization-ethics": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "cda172cfe324d2e77cc24a1d03468bddc2a187a396034444fd5c622b09d282a4",
+      "skillPath": "skills/ai-personalization-ethics/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-prompt-ux": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "470d34a633996aa1c5bfe18e83e0f099620d284f5c48f10ecec40fa93f84a871",
+      "skillPath": "skills/ai-prompt-ux/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-safety-guardrails": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "4dff479b976075c38df3f04e3438451e45baf294a0a56ee5e9456c07bcf07b82",
+      "skillPath": "skills/ai-safety-guardrails/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-trust-transparency": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "68731d42a14c5b2dec4b0b34e3615a473e5731a66d38e1ff4e04337bfd27727d",
+      "skillPath": "skills/ai-trust-transparency/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "ai-ux-eval": {
+      "commit": "64407015fed0938c20f0fdd3a5a7905166aae0c9",
+      "computedHash": "3139b4cd3852bdacbcce4cec4e5fecf8a2fdeede7c3d8bf4a5438d626a2803d6",
+      "skillPath": "skills/ai-ux-eval/SKILL.md",
+      "source": "varunk130/ai-ux-skill-library",
+      "sourceType": "github"
+    },
+    "design-taste-frontend": {
+      "commit": "033b4aa63209158a6a8dd90c8a20bc2e782efbca",
+      "computedHash": "885144af31d84c86a175239f5afed5a1873440fb5238efd2c8ea100b48f9d445",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "taste-copywriting": {
+      "commit": "033b4aa63209158a6a8dd90c8a20bc2e782efbca",
+      "computedHash": "a28154560b68fb4e0c659df38eee0569394133d0bb15ab16b6d527a295ed11b0",
+      "skillPath": "skills/taste-copywriting/SKILL.md",
+      "source": "Leonxlnx/taste-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
