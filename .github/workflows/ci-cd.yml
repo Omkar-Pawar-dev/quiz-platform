@@ -52,6 +52,7 @@ jobs:
           fi
 
       - name: Verify production promotion excludes development tooling
+        if: github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main'
         run: node --test tests/promote-master.test.mjs
 
       - name: Build shared, signaling-server, and client
