@@ -11,9 +11,12 @@ if (!TARGET_DIR) {
 
 const EXCLUDED_TOP_LEVEL = new Set([
   ".git",
+  ".agents",
+  ".claude",
   ".cursor",
   "node_modules",
   "tests",
+  "skills-lock.json",
   "PROGRESS.md",
   "DECISIONS.md",
   "SPEC.md",
@@ -22,6 +25,7 @@ const EXCLUDED_TOP_LEVEL = new Set([
   "SELF_HOSTING.md",
 ]);
 
+const PRODUCTION_ARTIFACTS_TO_REMOVE = [".agents", ".claude", "skills-lock.json"];
 const EXCLUDED_FILENAMES = new Set(["vitest.config.ts", "package-lock.json"]);
 const EXCLUDED_TEST_DEPS = new Set([
   "vitest",
@@ -99,6 +103,15 @@ function transformFileContent(relPosix, content) {
   return content;
 }
 
+let deleted = 0;
+for (const artifact of PRODUCTION_ARTIFACTS_TO_REMOVE) {
+  const fullPath = path.join(TARGET_DIR, artifact);
+  if (fs.existsSync(fullPath)) {
+    fs.rmSync(fullPath, { recursive: true, force: true });
+    deleted += 1;
+  }
+}
+
 const sourceFiles = collectFiles(SOURCE_DIR);
 const targetFiles = collectFiles(TARGET_DIR);
 
@@ -117,7 +130,6 @@ for (const [relPosix, srcFull] of sourceFiles.entries()) {
 }
 
 // Delete files in target that no longer exist in source (preserving README.md & SELF_HOSTING.md)
-let deleted = 0;
 for (const [relPosix, destFull] of targetFiles.entries()) {
   if (relPosix === "package-lock.json") {
     continue;
