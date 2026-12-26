@@ -51,6 +51,9 @@ jobs:
             echo "No test script on this branch; skipping Vitest."
           fi
 
+      - name: Verify production promotion excludes development tooling
+        run: node --test tests/promote-master.test.mjs
+
       - name: Build shared, signaling-server, and client
         env:
           VITE_BASE: ${{ vars.VITE_BASE || format('/{0}/', github.event.repository.name) }}
