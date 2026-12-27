@@ -412,7 +412,7 @@ export function ModeEditor({
   };
 
   const sidebarSections: EditorSidebarSection[] = [
-    { id: "me-preset-manager", label: "Preset & Mode" },
+    { id: "me-preset-manager", label: "Mode & Preset" },
     { id: "me-timers", label: "Timers & Grace" },
     ...(!isRace ? [{ id: "me-flow", label: "Round Flow" }] : []),
     ...(!isRace && activeBank && activeBank.questions.length > 0
@@ -586,12 +586,105 @@ export function ModeEditor({
         )}
 
         <section id="me-preset-manager" className="card-subtle" style={{ marginBottom: 14 }}>
-          <strong style={{ display: "block", marginBottom: 8 }}>Preset &amp; Mode</strong>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label htmlFor="mode-preset-select">Saved Presets</label>
-            <div className="preset-selector-row">
+          <strong style={{ display: "block", marginBottom: 8 }}>Mode &amp; Preset</strong>
+
+          <div className="field mode-manager-mode-field" style={{ marginBottom: 12 }}>
+            <label htmlFor="mode-id-select">Quiz Mode</label>
+            <select
+              id="mode-id-select"
+              value={draft.modeId}
+              onChange={(e) => {
+                const nextModeId = e.target.value;
+                if (nextModeId === "race") {
+                  setDraft({
+                    ...draft,
+                    modeId: "race",
+                    timeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC,
+                    introMs: 0,
+                    perQuestionTimeLimitSec: {},
+                    options: { totalTimeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC },
+                  });
+                } else {
+                  setDraft({
+                    ...draft,
+                    modeId: "classic",
+                    timeLimitSec: Math.min(300, Math.max(5, draft.timeLimitSec)),
+                    introMs: 3000,
+                    options: {
+                      allowEarlyEnd: true,
+                      autoAdvance: false,
+                      autoAdvanceDelaySec: AUTO_ADVANCE_DEFAULT_SEC,
+                    },
+                  });
+                }
+              }}
+            >
+              {modes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">
+              Presets appear on Live Stage under their matching Quiz Mode.
+            </span>
+          </div>
+
+          <div className="mode-preset-manager-grid">
+            <div className="profile-picker mode-preset-picker">
+              <div className="profile-picker-header">
+                <label htmlFor="mode-preset-select">Saved Presets</label>
+                <div
+                  className="quick-action-pills"
+                  role="group"
+                  aria-label="Quick time presets"
+                >
+                  {isRace
+                    ? RACE_MODE_PRESETS.map((preset) => {
+                        const isSelected =
+                          raceOpts.totalTimeLimitSec === preset.totalTimeLimitSec;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            className={`quick-action-pill ${isSelected ? "active" : ""}`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setDraft({
+                                ...draft,
+                                timeLimitSec: preset.totalTimeLimitSec,
+                                options: { totalTimeLimitSec: preset.totalTimeLimitSec },
+                              });
+                              setNotice(
+                                `Applied ${preset.label} total time (${preset.totalTimeLimitSec}s).`
+                              );
+                            }}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })
+                    : CLASSIC_MODE_PRESETS.map((preset) => {
+                        const isSelected = draft.timeLimitSec === preset.timeLimitSec;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            className={`quick-action-pill ${isSelected ? "active" : ""}`}
+                            aria-pressed={isSelected}
+                            onClick={() =>
+                              handleApplyQuickPreset(preset.timeLimitSec, preset.label)
+                            }
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                </div>
+              </div>
               <select
                 id="mode-preset-select"
+                aria-label="Saved Presets"
                 value={isUnsavedDraft ? draft.id : draftSourceId ?? ""}
                 onChange={(e) => {
                   void requestGuardedAction({ kind: "switch-preset", targetPresetId: e.target.value });
@@ -624,97 +717,27 @@ export function ModeEditor({
                   <option value="">No presets</option>
                 )}
               </select>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => void requestGuardedAction({ kind: "new-preset" })}
-              >
-                + New Mode Preset
-              </button>
             </div>
-          </div>
 
-          <div className="two-col-fields" style={{ marginBottom: 12 }}>
-            {isRace
-              ? RACE_MODE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`btn btn-sm ${raceOpts.totalTimeLimitSec === preset.totalTimeLimitSec ? "btn-primary" : "btn-secondary"}`}
-                    onClick={() => {
-                      setDraft({
-                        ...draft,
-                        timeLimitSec: preset.totalTimeLimitSec,
-                        options: { totalTimeLimitSec: preset.totalTimeLimitSec },
-                      });
-                      setNotice(`Applied ${preset.label} total time (${preset.totalTimeLimitSec}s).`);
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                ))
-              : CLASSIC_MODE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`btn btn-sm ${draft.timeLimitSec === preset.timeLimitSec ? "btn-primary" : "btn-secondary"}`}
-                    onClick={() => handleApplyQuickPreset(preset.timeLimitSec, preset.label)}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-          </div>
-
-          <div className="two-col-fields">
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="mode-name">Preset Name</label>
-              <input
-                id="mode-name"
-                type="text"
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="mode-id-select">Quiz Mode</label>
-              <select
-                id="mode-id-select"
-                value={draft.modeId}
-                onChange={(e) => {
-                  const nextModeId = e.target.value;
-                  if (nextModeId === "race") {
-                    setDraft({
-                      ...draft,
-                      modeId: "race",
-                      timeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC,
-                      introMs: 0,
-                      perQuestionTimeLimitSec: {},
-                      options: { totalTimeLimitSec: RACE_TOTAL_TIME_DEFAULT_SEC },
-                    });
-                  } else {
-                    setDraft({
-                      ...draft,
-                      modeId: "classic",
-                      timeLimitSec: Math.min(300, Math.max(5, draft.timeLimitSec)),
-                      introMs: 3000,
-                      options: {
-                        allowEarlyEnd: true,
-                        autoAdvance: false,
-                        autoAdvanceDelaySec: AUTO_ADVANCE_DEFAULT_SEC,
-                      },
-                    });
-                  }
-                }}
-              >
-                {modes.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <span className="field-hint">
-                Presets appear on Live Stage under their matching Quiz Mode.
-              </span>
+            <div className="preset-name-edit mode-preset-edit">
+              <div className="field preset-name-field">
+                <label htmlFor="mode-name">Preset Name</label>
+                <input
+                  id="mode-name"
+                  type="text"
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </div>
+              <div className="preset-create-button">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void requestGuardedAction({ kind: "new-preset" })}
+                >
+                  + New Mode Preset
+                </button>
+              </div>
             </div>
           </div>
         </section>

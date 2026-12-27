@@ -113,3 +113,56 @@ This log records architectural and implementation fill-in decisions made while b
 - Add static discovery assets for crawlers and agents: `robots.txt`, `sitemap.xml`, `llms.txt`, canonical metadata, Open Graph/Twitter metadata, and JSON-LD.
 - Keep SEO metadata accurate for host/player routes with client-side updates, but preserve a complete crawlable landing-page baseline in `client/index.html`.
 
+## Host Quiz Guide — 2026-12-27
+- Publish the tutorial as a static page under `client/public/guides/how-to-host-a-quiz/` so its article text is present in the initial HTML and crawlable without React rendering.
+- Keep instructions tied to current UI labels and documented product behavior; link to `/?host=1` only as an action, not an indexable content URL.
+- Continue the current theme (deep green/navy backdrop, warm cream surfaces, terracotta actions, system typography) rather than importing a different visual treatment from design references.
+- Use ordinary article markup and metadata; do not use `HowTo` structured data because Google no longer supports its rich result.
+- Link the guide from the app footer, `sitemap.xml`, and `llms.txt`. Keep each content URL canonical and avoid adding fake publish dates, testimonials, performance promises, or unsupported SEO claims.
+- Add modest progressive-enhancement interactions: a play-style explainer (not a settings control) and a first-room checklist with non-persistent progress. Keep the complete tutorial readable without JavaScript; use buttons/checkboxes with accessible names and announce updated state.
+- Explain core studio concepts in plain language (question sheet, scoring profile, mode preset, and play format) so first-time hosts understand what selecting each feature changes.
+- Keep interaction client-only and self-contained (no analytics or persistence); use external `guide.js` under a restrictive page CSP rather than inline script.
+- Remove redundant eyebrow labels, loosen the play-style heading’s tracking, shorten the final call to action, and allow the narrow header to wrap at larger text sizes.
+- Put the guide entry beside the landing hero’s primary host action as an outlined transparent link, instead of burying it in the footer.
+- Link to the guide’s explicit `index.html` so its entry works on Vite’s localhost server, which otherwise falls back to the app for a directory URL.
+- Keep the guide link label plain and descriptive: “How to host a quiz”.
+
+## Mode Preset Alignment — 2026-12-28
+- This alignment decision applied while Preset Name and Quiz Mode shared a row. It is superseded by the Mode & Time Manager Layout below, where Quiz Mode has its own full-width row.
+
+## Speed Bonus Slider Appearance — 2026-12-28
+- Keep the speed control as a native range input for keyboard and assistive-technology behavior, but apply the terracotta theme accent, a larger interaction area, and a max width so it stays proportionate on wide screens.
+
+## Scoring Speed & Base Points Layout — 2026-12-28
+- Keep the 75/25 split as implemented: Speed Bonus controls on the left and Base Points on the right. The user chose to change only the titles, putting Base Points first in the section heading and sidebar label.
+- Replace the long always-visible speed-share explanation with one accessible `i` button above the slider that toggles the explanation popup.
+- Place the accuracy/speed percentage summary at the top-right of the Speed Bonus column, with the `i` button immediately to its left.
+- Italicize both the info trigger and the adjacent accuracy/speed summary text, using a compact 16px trigger and 0.75rem summary.
+- The user clarified that “increase the width” meant slider-track thickness, not horizontal width. Keep the 75/25 columns and center the thicker track vertically with the Base Points input.
+- Browser inspection showed the range input still used `appearance: auto`, so the browser reported the pseudo track/thumb at the full 46px control height despite the intended 8px track. Explicitly style the WebKit and Firefox track/thumb while retaining the native range input and its keyboard behavior.
+
+## Host Editor Manager Layouts — 2026-12-28
+- Do not impose a shared row order on Question Sheets, Scoring Profiles, and Mode Presets. Their controls have different visual roles and dependencies; standardizing their layout weakens those workflows.
+- Preserve each manager's distinct arrangement. Scoring keeps profile selection/name with quick scoring presets; mode keeps its own preset selection, time presets, and name/type fields.
+- The former Mode & Time field-alignment fix applied while Preset Name and Quiz Mode shared a row; the current layout follows the Mode & Time Manager decision below.
+- The initial shared-layout proposal was reverted after user feedback. Future layout refinements must follow each editor's use case and preserve its control relationships.
+
+## Question Sheet Manager Actions — 2026-12-28
+- Move Import CSV, Export CSV, Import JSON, and Export JSON into right-aligned transparent pills beside the Sheet Manager heading. Keep New Sheet as the primary action with Saved Sheets and Sheet Title.
+- Use a 50:40:10 width ratio for Saved Sheets, Sheet Title, and New Sheet, respectively. Stack the controls on narrow screens so the 10% button track does not become unusable.
+
+## Scoring Profile Manager Layout — 2026-12-28
+- Give the manager two equal columns below its heading: the left half contains the saved-profile picker; the right half contains Profile Name and New Profile in an 80/20 split.
+- Put the right-aligned quick-action pills on the Saved Profiles label row, directly above the half-width dropdown.
+- Style the **New Profile** action as a primary button, matching **Save Mode Settings**.
+- Highlight a pill with the LIVE badge gradient only when the current profile's scoring rules match that preset; otherwise keep it transparent with a pill border. Keep them action buttons with pressed state, not navigation tabs.
+- Align the New Profile button's bottom edge with the Profile Name input, without inherited field spacing pushing it lower.
+- On narrow screens, stack the picker before the profile name/New Profile row, keeping both control relationships clear.
+
+## Mode & Time Manager Layout — 2026-12-28
+- Name the manager heading **Mode & Preset**. Keep it first, then place the Quiz Mode selector in a full-width row before the preset controls.
+- Below it, keep Saved Presets and right-aligned quick time preset pills together on the left above the saved-preset dropdown. Use the same transparent-pill/selected LIVE-gradient treatment as Scoring.
+- Place Preset Name and New Mode Preset in an 80/20 split on the right, with New Mode Preset styled as a primary action to match **Save Mode Settings**.
+- Place Preset Name and New Mode Preset on the right in the same 80/20 layout as Scoring, aligning the button's bottom edge with the name input.
+- On narrow screens, stack the picker and name/action areas while retaining the full-width Quiz Mode control.
+

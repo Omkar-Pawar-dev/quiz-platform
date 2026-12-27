@@ -42,6 +42,12 @@ describe("Host Editors (Step 5.1)", () => {
       />
     );
 
+    const sheetActions = screen.getByRole("group", { name: "Sheet import and export actions" });
+    expect(sheetActions.children).toHaveLength(4);
+    expect(
+      sheetActions.contains(screen.getByRole("button", { name: "+ New Sheet" }))
+    ).toBe(false);
+
     // Default starter question has empty prompt -> Save shows validation error and does not persist
     fireEvent.click(screen.getByText("Save Question Sheet"));
     await waitFor(() => {
@@ -329,14 +335,40 @@ describe("Host Editors (Step 5.1)", () => {
 
     render(<ScoringHarness />);
 
+    expect(screen.getByText("Base Points & Speed Share")).toBeTruthy();
+    const speedBaseLayout = document.querySelector(".scoring-speed-base-grid");
+    expect(speedBaseLayout?.children.item(0)?.querySelector("#speed-bonus-slider")).toBeTruthy();
+    expect(speedBaseLayout?.children.item(1)?.querySelector("#base-points")).toBeTruthy();
+
+    const speedInfoButton = screen.getByRole("button", {
+      name: "Speed Bonus Share information",
+    });
+    const speedInfo = document.querySelector("#speed-bonus-info");
+    expect(speedInfoButton.nextElementSibling?.textContent).toBe("50% accuracy · 50% speed");
+    expect(speedInfoButton.getAttribute("aria-expanded")).toBe("false");
+    expect(speedInfo?.hasAttribute("hidden")).toBe(true);
+    fireEvent.click(speedInfoButton);
+    expect(speedInfoButton.getAttribute("aria-expanded")).toBe("true");
+    expect(speedInfo?.hasAttribute("hidden")).toBe(false);
+
+    expect(screen.getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+
     // Apply Speed Rush preset and switch FFF to Top N Decay
     fireEvent.click(screen.getByText("Speed Rush"));
     expect(screen.getByText(/Speed Bonus Share: 80%/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speed Rush" }).getAttribute("aria-pressed")).toBe(
+      "true"
+    );
 
     fireEvent.change(screen.getByLabelText("Fastest Finger First Mode"), {
       target: { value: "TOP_N_DECAY" },
     });
     expect(screen.getByText(/#1: \+500/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Speed Rush" }).getAttribute("aria-pressed")).toBe(
+      "false"
+    );
 
     // Add per-question multiplier override -> saved per bank, NOT inside global profile
     const multInputs = screen.getAllByPlaceholderText("1");
@@ -395,14 +427,17 @@ describe("Host Editors (Step 5.1)", () => {
 
     render(<ModeHarness />);
 
-    // Customize introMs and auto-advance, then apply Classic 60s quick chip
+    // Customize introMs and auto-advance, then apply the Classic 60s quick pill
     fireEvent.change(screen.getByLabelText("Question Intro (ms)"), { target: { value: "5000" } });
     fireEvent.click(screen.getByLabelText("Auto-advance after reveal and leaderboard"));
     const delayInput = screen.getByLabelText(/Auto-advance delay/) as HTMLInputElement;
     expect(delayInput.value).toBe("7");
     fireEvent.change(delayInput, { target: { value: "10" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Classic 60s" }));
+    const classic60 = screen.getByRole("button", { name: "Classic 60s" });
+    expect(classic60.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(classic60);
+    expect(classic60.getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByLabelText("Default Time Limit (5–300 sec)") as HTMLInputElement).value).toBe("60");
     expect((screen.getByLabelText("Question Intro (ms)") as HTMLInputElement).value).toBe("5000");
 

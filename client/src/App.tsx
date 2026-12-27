@@ -216,9 +216,21 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
                 <p>
                   Host from your browser. Players join with a six-character room code.
                 </p>
-                <button type="button" className="btn btn-primary landing-host-button" onClick={goHost}>
-                  Host a quiz
-                </button>
+                <div className="landing-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary landing-host-button"
+                    onClick={goHost}
+                  >
+                    Host a quiz
+                  </button>
+                  <a
+                    className="btn landing-guide-button"
+                    href={`${import.meta.env.BASE_URL}guides/how-to-host-a-quiz/index.html`}
+                  >
+                    How to host a quiz
+                  </a>
+                </div>
               </div>
 
               <div className="landing-side">

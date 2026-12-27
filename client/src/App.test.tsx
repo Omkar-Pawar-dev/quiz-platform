@@ -27,6 +27,11 @@ describe("App routing and stages", () => {
     expect(
       screen.getByRole("img", { name: "Sample quiz question with four answer choices" }),
     ).toBeTruthy();
+    const guideLink = screen.getByRole("link", { name: "How to host a quiz" });
+    expect(guideLink.getAttribute("href")).toBe(
+      `${import.meta.env.BASE_URL}guides/how-to-host-a-quiz/index.html`,
+    );
+    expect(guideLink.parentElement?.className).toBe("landing-actions");
     const landingCode = screen.getByLabelText("Room code") as HTMLInputElement;
     expect(landingCode.required).toBe(true);
     expect(landingCode.minLength).toBe(6);
