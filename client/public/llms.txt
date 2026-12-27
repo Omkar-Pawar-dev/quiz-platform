@@ -1,0 +1,12 @@
+# Quiz Platform
+
+> Quiz Platform is a browser-based live multiplayer quiz app. The host creates and runs a quiz; players join with a six-character room code.
+
+Quiz Platform supports Classic host-paced rounds, Race to Finish self-paced quizzes, and optional team play. Question banks, scoring profiles, and reports stay in the host browser.
+
+## Documentation
+
+- [Live Quiz Platform](https://omkar-pawar-dev.github.io/quiz-platform/): Live application
+- [Host a Quiz](https://omkar-pawar-dev.github.io/quiz-platform/?host=1): Host studio and Live Stage
+- [Privacy Notice](https://omkar-pawar-dev.github.io/quiz-platform/PRIVACY.md): Browser storage and WebRTC privacy details
+- [Source Repository](https://github.com/Omkar-Pawar-dev/quiz-platform): Open-source code

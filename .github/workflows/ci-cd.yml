@@ -53,7 +53,7 @@ jobs:
 
       - name: Verify production promotion excludes development tooling
         if: github.ref != 'refs/heads/master' && github.ref != 'refs/heads/main'
-        run: node --test tests/promote-master.test.mjs
+        run: node --test tests/promote-master.test.mjs tests/seo-artifacts.test.mjs
 
       - name: Build shared, signaling-server, and client
         env:
