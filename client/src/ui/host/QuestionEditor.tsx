@@ -538,34 +538,34 @@ export function QuestionEditor({
       {notice && <div className="banner-info">{notice}</div>}
 
       <section id="qe-sheet-manager" className="card-subtle" style={{ marginBottom: 14 }}>
-        <div className="row-between" style={{ marginBottom: 10, gap: 8 }}>
+        <div className="sheet-manager-header">
           <strong>Sheet Manager</strong>
-        </div>
-
-        <div className="sheet-actions-grid">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => void handleCreateNewBank()}
+          <div
+            className="quick-action-pills"
+            role="group"
+            aria-label="Sheet import and export actions"
           >
-            + New Sheet
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCsvModalOpen(true)}>
-            Import CSV
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
-            Export CSV
-          </button>
-          <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
-            Import JSON
-            <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
-          </label>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJson}>
-            Export JSON
-          </button>
+            <button
+              type="button"
+              className="quick-action-pill"
+              onClick={() => setCsvModalOpen(true)}
+            >
+              Import CSV
+            </button>
+            <button type="button" className="quick-action-pill" onClick={handleExportCsv}>
+              Export CSV
+            </button>
+            <label className="quick-action-pill">
+              Import JSON
+              <input type="file" accept=".json,application/json" onChange={handleImportJson} hidden />
+            </label>
+            <button type="button" className="quick-action-pill" onClick={handleExportJson}>
+              Export JSON
+            </button>
+          </div>
         </div>
 
-        <div className="two-col-fields" style={{ marginBottom: 10 }}>
+        <div className="sheet-manager-fields">
           <div className="field">
             <label htmlFor="saved-bank-select">Saved Sheets</label>
             <select
@@ -594,6 +594,15 @@ export function QuestionEditor({
               maxLength={200}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
+          </div>
+          <div className="sheet-manager-new">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void handleCreateNewBank()}
+            >
+              + New Sheet
+            </button>
           </div>
         </div>
 

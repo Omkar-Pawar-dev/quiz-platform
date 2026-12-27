@@ -7,6 +7,7 @@ Quiz Platform supports Classic host-paced rounds, Race to Finish self-paced quiz
 ## Documentation
 
 - [Live Quiz Platform](https://omkar-pawar-dev.github.io/quiz-platform/): Live application
+- [How to host a quiz](https://omkar-pawar-dev.github.io/quiz-platform/guides/how-to-host-a-quiz/): Step-by-step guide for creating a quiz, opening a room, and inviting players
 - [Host a Quiz](https://omkar-pawar-dev.github.io/quiz-platform/?host=1): Host studio and Live Stage
-- [Privacy Notice](https://omkar-pawar-dev.github.io/quiz-platform/PRIVACY.md): Browser storage and WebRTC privacy details
+- [Privacy Notice](https://github.com/Omkar-Pawar-dev/quiz-platform/blob/master/PRIVACY.md): Browser storage and WebRTC privacy details
 - [Source Repository](https://github.com/Omkar-Pawar-dev/quiz-platform): Open-source code

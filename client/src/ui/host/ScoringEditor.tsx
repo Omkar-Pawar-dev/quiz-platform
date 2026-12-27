@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   SCORING_PRESETS,
   computeFffBonus,
@@ -68,6 +68,34 @@ function isDefaultEmptyProfile(profile: ScoringProfile): boolean {
   );
 }
 
+function scoringFffMatchesPreset(current: FffConfig, preset: FffConfig): boolean {
+  if (current.mode !== preset.mode) return false;
+  if (current.mode === "TOP_3" && preset.mode === "TOP_3") {
+    return current.bonusPoints.every((points, index) => points === preset.bonusPoints[index]);
+  }
+  if (current.mode === "TOP_N_DECAY" && preset.mode === "TOP_N_DECAY") {
+    return current.maxBonus === preset.maxBonus && current.topN === preset.topN;
+  }
+  return current.mode === "AUTO" && preset.mode === "AUTO" && current.maxBonus === preset.maxBonus;
+}
+
+function matchesScoringPreset(profile: ScoringProfile, preset: ScoringPreset): boolean {
+  const currentFff: FffConfig = profile.fff ?? {
+    mode: "TOP_3",
+    bonusPoints: profile.fffBonusPoints,
+  };
+  return (
+    profile.basePoints === preset.basePoints &&
+    profile.multiplier === preset.multiplier &&
+    (profile.multiplierMode ?? "LINEAR") === preset.multiplierMode &&
+    profile.endMultiplier === preset.endMultiplier &&
+    profile.multiplierStep === preset.multiplierStep &&
+    profile.baseWeight === preset.baseWeight &&
+    profile.timeWeight === preset.timeWeight &&
+    scoringFffMatchesPreset(currentFff, preset.fff)
+  );
+}
+
 type PendingProfileAction =
   | { kind: "new-profile" }
   | { kind: "switch-profile"; targetProfileId: string };
@@ -93,6 +121,7 @@ export function ScoringEditor({
   const [syncedPropId, setSyncedPropId] = useState<string | null>(active?.id ?? null);
   const [bankOverrides, setBankOverrides] = useState<Record<string, QuestionScoringOverride>>({});
   const [overridesDirty, setOverridesDirty] = useState(false);
+  const [speedShareInfoOpen, setSpeedShareInfoOpen] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingPrompt, setPendingPrompt] = useState<PendingPromptState | null>(null);
@@ -145,11 +174,16 @@ export function ScoringEditor({
       ? draft.timeWeight / (draft.baseWeight + draft.timeWeight)
       : 0.5) * 100
   );
+  const speedSliderStyle: CSSProperties & { "--speed-progress": string } = {
+    "--speed-progress": `${speedPercent}%`,
+  };
   const fff: FffConfig = draft.fff ?? {
     mode: "TOP_3",
     bonusPoints: [...draft.fffBonusPoints] as [number, number, number],
   };
   const multiplierMode: MultiplierMode = draft.multiplierMode ?? "LINEAR";
+  const selectedPresetId =
+    SCORING_PRESETS.find((preset) => matchesScoringPreset(draft, preset))?.id ?? null;
   const hasCustomMultiplierOverride = Object.values(bankOverrides).some(
     (ov) => ov.multiplier !== undefined
   );
@@ -604,123 +638,155 @@ export function ScoringEditor({
       )}
 
       <div id="se-profile-manager" className="card-subtle" style={{ marginBottom: 14 }}>
-        <strong style={{ display: "block", marginBottom: 8 }}>Profile &amp; Quick Presets</strong>
-        <div className="two-col-fields" style={{ marginBottom: 12 }}>
-          <div className="field">
-            <label htmlFor="scoring-select">Saved Profiles</label>
-            <div className="preset-selector-row">
-              <select
-                id="scoring-select"
-                aria-label="Saved Profiles"
-                value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
-                onChange={(e) => handleSelectProfileChange(e.target.value)}
-              >
-                {isUnsavedDraft && (
-                  <option value={draft.id}>
-                    {draft.name.trim() || "New Profile"} (unsaved)
-                  </option>
-                )}
-                {globalProfiles.length > 0 && (
-                  <optgroup label="Global Presets">
-                    {globalProfiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {scopedProfiles.length > 0 && (
-                  <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
-                    {scopedProfiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
+        <div className="scoring-manager-grid">
+          <strong className="scoring-manager-heading">Profile &amp; Quick Presets</strong>
+
+          <div className="preset-name-edit scoring-profile-edit">
+            <div className="field preset-name-field">
+              <label htmlFor="scoring-name">Profile Name</label>
+              <input
+                id="scoring-name"
+                type="text"
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
+            </div>
+            <div className="preset-create-button">
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-primary btn-sm"
                 onClick={() => void handleNewProfile()}
               >
                 + New Profile
               </button>
             </div>
           </div>
-          <div className="field">
-            <label htmlFor="scoring-name">Profile Name</label>
-            <input
-              id="scoring-name"
-              type="text"
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className="three-col-fields">
-          {SCORING_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className="btn btn-secondary btn-sm"
-              title={preset.description}
-              onClick={() => applyPreset(preset)}
+
+          <div className="profile-picker scoring-profile-picker">
+            <div className="profile-picker-header">
+              <label htmlFor="scoring-select">Saved Profiles</label>
+              <div className="quick-action-pills" role="group" aria-label="Quick scoring presets">
+                {SCORING_PRESETS.map((preset) => {
+                  const isSelected = selectedPresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`quick-action-pill ${isSelected ? "active" : ""}`}
+                      aria-pressed={isSelected}
+                      title={preset.description}
+                      onClick={() => applyPreset(preset)}
+                    >
+                      {preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <select
+              id="scoring-select"
+              aria-label="Saved Profiles"
+              value={isUnsavedDraft ? draft.id : (draftSourceId ?? "")}
+              onChange={(e) => handleSelectProfileChange(e.target.value)}
             >
-              {preset.name}
-            </button>
-          ))}
+              {isUnsavedDraft && (
+                <option value={draft.id}>
+                  {draft.name.trim() || "New Profile"} (unsaved)
+                </option>
+              )}
+              {globalProfiles.length > 0 && (
+                <optgroup label="Global Presets">
+                  {globalProfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {scopedProfiles.length > 0 && (
+                <optgroup label={`For This Sheet${activeBank ? ` (${activeBank.title})` : ""}`}>
+                  {scopedProfiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
         </div>
       </div>
 
       <div id="se-base-speed" className="card-subtle" style={{ marginBottom: 14 }}>
         <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
           <strong>Base Points &amp; Speed Share</strong>
-          <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-            {100 - speedPercent}% accuracy · {speedPercent}% speed
-          </span>
         </div>
-        <div className="field" style={{ maxWidth: 240 }}>
-          <label htmlFor="base-points">Base Points (100–10000)</label>
-          <input
-            id="base-points"
-            type="number"
-            min={100}
-            max={10000}
-            value={draft.basePoints}
-            onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
-          />
-        </div>
-        <div style={{ marginBottom: 4 }}>
-          <label htmlFor="speed-bonus-slider">
-            <strong>Speed Bonus Share: {speedPercent}%</strong>
-          </label>
-        </div>
-        <p style={{ margin: "0 0 8px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
-          Controls how much of Base Points depends on answering quickly. At 0%, every correct
-          answer earns full points. At 100%, points scale linearly from full (instant) to 0 (last
-          second).
-        </p>
-        <input
-          id="speed-bonus-slider"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={speedPercent}
-          onChange={(e) => setSpeedPercent(Number(e.target.value))}
-          style={{ width: "100%" }}
-        />
-        <div className="row" style={{ marginTop: 8, gap: 16, fontSize: "0.85rem" }}>
-          <span>
-            Instant answer: <strong>{previewInstant}</strong>
-          </span>
-          <span>
-            Halfway: <strong>{previewHalf}</strong>
-          </span>
-          <span>
-            Last second: <strong>{previewLast}</strong>
-          </span>
+        <div className="scoring-speed-base-grid">
+          <div className="scoring-speed-share">
+            <div className="scoring-speed-label-row">
+              <label htmlFor="speed-bonus-slider">
+                <strong>Speed Bonus Share: {speedPercent}%</strong>
+              </label>
+              <div className="scoring-speed-summary">
+                <button
+                  type="button"
+                  className="scoring-speed-info-trigger"
+                  aria-label="Speed Bonus Share information"
+                  aria-expanded={speedShareInfoOpen}
+                  aria-controls="speed-bonus-info"
+                  onClick={() => setSpeedShareInfoOpen((open) => !open)}
+                >
+                  i
+                </button>
+                <span className="scoring-speed-summary-text">
+                  {100 - speedPercent}% accuracy · {speedPercent}% speed
+                </span>
+                <div
+                  id="speed-bonus-info"
+                  className="scoring-speed-info-popup"
+                  role="note"
+                  hidden={!speedShareInfoOpen}
+                >
+                  Controls how much of Base Points depends on answering quickly. At 0%, every
+                  correct answer earns full points. At 100%, points scale linearly from full
+                  (instant) to 0 (last second).
+                </div>
+              </div>
+            </div>
+            <input
+              id="speed-bonus-slider"
+              className="speed-bonus-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={speedPercent}
+              onChange={(e) => setSpeedPercent(Number(e.target.value))}
+              style={speedSliderStyle}
+            />
+            <div className="row scoring-speed-preview">
+              <span>
+                Instant answer: <strong>{previewInstant}</strong>
+              </span>
+              <span>
+                Halfway: <strong>{previewHalf}</strong>
+              </span>
+              <span>
+                Last second: <strong>{previewLast}</strong>
+              </span>
+            </div>
+          </div>
+          <div className="field scoring-base-points-field">
+            <label htmlFor="base-points">Base Points (100–10000)</label>
+            <input
+              id="base-points"
+              type="number"
+              min={100}
+              max={10000}
+              value={draft.basePoints}
+              onChange={(e) => setDraft({ ...draft, basePoints: Number(e.target.value) })}
+            />
+          </div>
         </div>
       </div>
 

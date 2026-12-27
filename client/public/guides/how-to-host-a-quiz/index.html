@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#101a26" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <title>How to Host a Live Quiz | Quiz Platform</title>
+    <meta
+      name="description"
+      content="Learn how to create a question sheet, choose a quiz mode, open a live room, and invite players with a code or QR link. No accounts needed."
+    />
+    <link rel="canonical" href="https://omkar-pawar-dev.github.io/quiz-platform/guides/how-to-host-a-quiz/" />
+    <link rel="icon" type="image/svg+xml" href="../../../favicon.svg" />
+    <link rel="stylesheet" href="guide.css" />
+    <script defer src="guide.js"></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Quiz Platform" />
+    <meta property="og:url" content="https://omkar-pawar-dev.github.io/quiz-platform/guides/how-to-host-a-quiz/" />
+    <meta property="og:title" content="How to Host a Live Quiz" />
+    <meta
+      property="og:description"
+      content="Create a question sheet, choose your quiz settings, open a room, and invite players."
+    />
+    <meta property="og:image" content="https://omkar-pawar-dev.github.io/quiz-platform/social-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="How to Host a Live Quiz" />
+    <meta
+      name="twitter:description"
+      content="Create a question sheet, choose your quiz settings, open a room, and invite players."
+    />
+    <meta name="twitter:image" content="https://omkar-pawar-dev.github.io/quiz-platform/social-preview.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": "How to Host a Live Quiz",
+        "description": "A step-by-step guide to creating a quiz, opening a live room, and inviting players with Quiz Platform.",
+        "mainEntityOfPage": "https://omkar-pawar-dev.github.io/quiz-platform/guides/how-to-host-a-quiz/",
+        "inLanguage": "en"
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to guide</a>
+    <header class="site-header">
+      <a class="brand" href="../../../" aria-label="Quiz Platform home">
+        <span class="brand-badge" aria-hidden="true">LIVE</span>
+        <span>Quiz Platform</span>
+      </a>
+      <nav class="header-links" aria-label="Main navigation">
+        <a href="../../../">Home</a>
+        <a class="button button-primary" href="../../../?host=1">Host a quiz</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="guide-hero" aria-labelledby="guide-title">
+        <div class="hero-inner">
+          <a class="breadcrumb" href="../../../">Quiz Platform</a>
+          <h1 id="guide-title">How to host a live quiz</h1>
+          <p class="hero-summary">
+            Build a question sheet, choose how the game works, then share one code so everyone can join from their own device.
+          </p>
+          <a class="button button-primary hero-action" href="../../../?host=1">Open the host studio</a>
+          <p class="hero-note">No accounts, installs, or database setup required.</p>
+        </div>
+      </section>
+
+      <section class="format-picker" aria-labelledby="format-picker-title">
+        <div class="format-picker-copy">
+          <h2 id="format-picker-title">Pick a play style to see what it changes.</h2>
+          <p>This is an explainer, not a setting. It won’t change your quiz.</p>
+        </div>
+        <div class="format-picker-controls" role="group" aria-label="Choose a play style to learn about">
+          <button type="button" class="format-choice" data-format="classic" aria-pressed="true">Classic</button>
+          <button type="button" class="format-choice" data-format="race" aria-pressed="false">Race to Finish</button>
+          <button type="button" class="format-choice" data-format="teams" aria-pressed="false">Teams</button>
+        </div>
+        <div class="format-result" aria-live="polite" aria-atomic="true">
+          <h3 id="format-title">Classic</h3>
+          <p id="format-description">You host one question at a time. Everyone answers the same round, then you reveal the answer and move to the leaderboard.</p>
+          <p class="format-note" id="format-note">Choose Classic when you want to lead the game together from the host screen.</p>
+        </div>
+      </section>
+
+      <div class="guide-layout">
+        <aside class="guide-aside" aria-label="Guide contents">
+          <p class="aside-title">In this guide</p>
+          <nav aria-label="Guide sections">
+            <a href="#before-you-start">Before you start</a>
+            <a href="#make-question-sheet">1. Make a question sheet</a>
+            <a href="#choose-settings">2. Choose scoring and quiz mode</a>
+            <a href="#open-room">3. Open a live room</a>
+            <a href="#invite-players">4. Share the code or QR link</a>
+            <a href="#run-quiz">5. Start and run the quiz</a>
+            <a href="#after-quiz">After the quiz</a>
+          </nav>
+          <a class="aside-action" href="../../../?host=1">Start hosting <span aria-hidden="true">→</span></a>
+        </aside>
+
+        <article class="guide-article">
+          <section class="guide-section intro-section" id="before-you-start">
+            <h2>One browser hosts the game.</h2>
+            <p>
+              Keep the host studio open on the device that will run the quiz. Your question sheets, answers, scores, and reports are stored in that browser. Players join from their own phones or computers.
+            </p>
+            <details class="feature-help">
+              <summary>What is a question sheet?</summary>
+              <p>A saved set of questions and answers. You can reuse it for future rooms and keep different quizzes in separate sheets.</p>
+            </details>
+          </section>
+
+          <section class="guide-section" id="make-question-sheet">
+            <h2>1. Make a question sheet</h2>
+            <p>
+              Choose <strong>Host a Quiz</strong>. If this is your first quiz, select <strong>Create question sheet</strong>. In the Question Editor, add questions and answers to the sheet.
+            </p>
+            <p>
+              You can also <a href="../../../question-bank.template.csv">download the CSV template</a>, fill it in with a spreadsheet app, then import it in the editor. Quiz Platform supports multiple choice, image-based, true or false, fill-in-the-blank, ordering, and numeric questions.
+            </p>
+            <details class="feature-help">
+              <summary>What does Save Question Sheet do?</summary>
+              <p>It saves the current questions in this browser so they’re available in the host studio next time. It does not publish or share the questions with players until you start a room.</p>
+            </details>
+            <p class="note">
+              <strong>Keep a backup.</strong> Question sheets live in this browser, not in an online account. Export a JSON backup if you need to move or preserve your setup.
+            </p>
+          </section>
+
+          <section class="guide-section" id="choose-settings">
+            <h2>2. Choose scoring and quiz mode</h2>
+            <p>
+              In Question Editor, open <strong>Scoring</strong> to select or adjust points and speed bonuses. Open <strong>Mode &amp; Time</strong> to choose a saved mode preset.
+            </p>
+            <div class="mode-notes">
+              <p><strong>Classic</strong><br />You host paced rounds, reveal answers, and move through the leaderboard together.</p>
+              <p><strong>Race to Finish</strong><br />Players move through questions at their own pace under one quiz timer. This mode needs HTTPS image URLs; uploaded local images must be replaced before launch.</p>
+            </div>
+            <p>
+              Teams are optional and work with either mode. You can choose Solo or Teams, set the team size, and decide whether solo players are allowed.
+            </p>
+            <div class="feature-help-list">
+              <details class="feature-help">
+                <summary>What is a scoring profile?</summary>
+                <p>A reusable set of points, multipliers, and speed-bonus rules. It changes how answers earn points, not which answers are correct.</p>
+              </details>
+              <details class="feature-help">
+                <summary>What is a mode preset?</summary>
+                <p>A saved set of game rules, such as the question timer and whether rounds advance automatically. Choose one that matches the pace you want.</p>
+              </details>
+              <details class="feature-help">
+                <summary>What does Teams change?</summary>
+                <p>Players form teams in the lobby. Team standings use the average score across team members. Teams can be used with Classic or Race to Finish.</p>
+              </details>
+            </div>
+          </section>
+
+          <section class="guide-section" id="open-room">
+            <h2>3. Open a live room</h2>
+            <p>
+              Go to <strong>Live Stage</strong>. Select the question sheet, scoring profile, quiz mode, and play format you want. Then choose <strong>Create Room &amp; Open Lobby</strong>.
+            </p>
+            <p>
+              The host device connects to the signaling service to create the room. If the free service has been idle, its first connection may take roughly 30–50 seconds to wake up.
+            </p>
+          </section>
+
+          <section class="guide-section" id="invite-players">
+            <h2>4. Share the code or QR link</h2>
+            <p>
+              Once the lobby opens, show players the room code or QR code. They open the Quiz Platform landing page, enter the six-character code (or scan the invite link), choose a nickname, and join.
+            </p>
+            <p>
+              Players connect directly to the host browser over WebRTC when possible. No player account is needed.
+            </p>
+          </section>
+
+          <section class="guide-section" id="run-quiz">
+            <h2>5. Start and run the quiz</h2>
+            <p>
+              Check that players have joined the lobby, then start the quiz from the host screen. Keep the host tab open and visible while the game is running. In Classic, advance through the rounds from the host; in Race to Finish, players progress question by question themselves.
+            </p>
+          </section>
+
+          <section class="guide-section" id="after-quiz">
+            <h2>Review results in History</h2>
+            <p>
+              Open the <strong>History</strong> tab in the host studio to view past session reports. Reports remain in the host browser; export them if you want a separate copy.
+            </p>
+          </section>
+
+          <section class="setup-checklist" aria-labelledby="setup-checklist-title">
+            <h2 id="setup-checklist-title">A quick host checklist</h2>
+            <p>Check each item as you go. Your progress is only kept on this page and is not saved.</p>
+            <progress id="setup-progress" max="5" value="0" aria-label="First room setup progress"></progress>
+            <output id="setup-progress-text" aria-live="polite">0 of 5 steps checked</output>
+            <ul class="checklist">
+              <li><label><input type="checkbox" /> I added questions or imported a sheet.</label></li>
+              <li><label><input type="checkbox" /> I chose scoring and a quiz mode.</label></li>
+              <li><label><input type="checkbox" /> I selected Solo or Teams.</label></li>
+              <li><label><input type="checkbox" /> I opened the room and checked the lobby.</label></li>
+              <li><label><input type="checkbox" /> I shared the code or QR link with players.</label></li>
+            </ul>
+          </section>
+
+          <section class="guide-faq" aria-labelledby="common-questions">
+            <h2 id="common-questions">Common questions</h2>
+            <details>
+              <summary>Do players need an account?</summary>
+              <p>No. Players join with a room code or invite link and choose a nickname.</p>
+            </details>
+            <details>
+              <summary>Where are my questions and reports stored?</summary>
+              <p>They are saved in the host browser. They are not stored on the signaling service.</p>
+            </details>
+            <details>
+              <summary>Can players join on their phones?</summary>
+              <p>Yes. They can scan the QR code or open the landing page and enter the room code.</p>
+            </details>
+          </section>
+
+          <section class="guide-end">
+            <div>
+              <h2>Start your first live quiz.</h2>
+            </div>
+            <a class="button button-primary" href="../../../?host=1">Open the host studio</a>
+          </section>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <a href="../../../">Quiz Platform</a>
+      <span>Questions and reports stay in the host browser.</span>
+    </footer>
+  </body>
+</html>
