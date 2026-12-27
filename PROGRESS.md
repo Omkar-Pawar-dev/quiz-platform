@@ -64,7 +64,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Swarm Team Fix | Auto-create/join teams in `webrtc-swarm.html` when Team Mode is enabled (`fix/swarm-team-mode`) | ready & merged locally (not yet pushed to `origin/dev`) | `4afcf5f` |
 | Swarm Visibility | Added `npm run test:swarm`, `README.md` (`dev`-only) section & table row, and stripped `test:swarm` in `promote-master.mjs` (`docs/swarm-visibility`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 | SEO Baseline | Audit live GitHub Pages and local SPA metadata using the Claude SEO skill methodology; identified missing robots/sitemap/canonical/schema/agent files and route metadata | passed | pending |
-| SEO Implementation | Added canonical/social metadata, JSON-LD, robots, sitemap, llms.txt, manifest, favicon, social preview, route-specific titles/noindex states, CI SEO tests (`feat/seo-audit-and-improvements`) | passed | pending |
+| SEO Implementation | Added canonical/social metadata, JSON-LD, robots, sitemap, llms.txt, manifest, favicon, social preview, route-specific titles/noindex states, CI SEO tests (`feat/seo-audit-and-improvements`) | passed & merged locally | `bff0a8d` |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
