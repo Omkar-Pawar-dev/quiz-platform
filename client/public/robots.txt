@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /*?host=
+Disallow: /*?room=
+Disallow: /*?forceRelay=
+
+Sitemap: https://omkar-pawar-dev.github.io/quiz-platform/sitemap.xml

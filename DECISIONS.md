@@ -107,3 +107,9 @@ This log records architectural and implementation fill-in decisions made while b
   - Extend `SessionReport`, `ReportView.tsx`, and CSV export with optional `teamConfig` / `teams` summary (and `Team` CSV column only when enabled), while keeping `buildPlayerScopedReport()` privacy-safe when `shareFullReport = false`.
   - `signaling-server/` remains unchanged (pure WebRTC/room relay).
 
+## SEO Audit — 2026-12-27
+- Use the public `AgriciDaniel/claude-seo` skill methodology as the audit checklist, while keeping implementation native to this Vite/React repository.
+- Treat the public landing page as the only indexable page; `?host=1`, `?room=...`, and `?forceRelay=1` are application states and must not be advertised as crawlable URLs.
+- Add static discovery assets for crawlers and agents: `robots.txt`, `sitemap.xml`, `llms.txt`, canonical metadata, Open Graph/Twitter metadata, and JSON-LD.
+- Keep SEO metadata accurate for host/player routes with client-side updates, but preserve a complete crawlable landing-page baseline in `client/index.html`.
+

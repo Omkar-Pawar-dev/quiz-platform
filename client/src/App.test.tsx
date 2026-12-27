@@ -68,6 +68,7 @@ describe("App routing and stages", () => {
     expect(relayCheckbox.checked).toBe(false);
     fireEvent.click(relayCheckbox);
     expect(relayCheckbox.checked).toBe(true);
+    expect(document.title).toBe("Join a Live Quiz — Quiz Platform");
   });
 
   it("loads player join screen directly from ?room=ABCDEF query param", () => {
