@@ -64,6 +64,25 @@ export function App({ dbOverride }: { dbOverride?: QuizDb } = {}) {
   const [forceRelay, setForceRelay] = useState(initial.forceRelay);
 
   useEffect(() => {
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+
+    if (view === "landing") {
+      document.title = "Quiz Platform — Live Multiplayer Quizzes in Your Browser";
+      if (robots) robots.content = "index, follow, max-image-preview:large";
+      return;
+    }
+
+    if (view === "host") {
+      document.title = "Host a Live Quiz — Quiz Platform";
+    } else {
+      document.title = roomCode
+        ? `Join Quiz ${roomCode} — Quiz Platform`
+        : "Join a Live Quiz — Quiz Platform";
+    }
+    if (robots) robots.content = "noindex, follow";
+  }, [roomCode, view]);
+
+  useEffect(() => {
     if (!networkMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       if (networkMenuRef.current && !networkMenuRef.current.contains(e.target as Node)) {

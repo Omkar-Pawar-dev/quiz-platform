@@ -4,21 +4,66 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="quiz-platform-commit" content="%VITE_COMMIT_SHA%" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#7c3aed" />
+    <meta name="author" content="Omkar Pawar" />
+    <link rel="canonical" href="https://omkar-pawar-dev.github.io/quiz-platform/" />
+    <link rel="icon" type="image/svg+xml" href="/quiz-platform/favicon.svg" />
+    <link rel="manifest" href="/quiz-platform/manifest.webmanifest" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:8787 ws://localhost:8787 https: wss:; img-src 'self' https: blob:; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
-    <title>Quiz Platform — Live WebRTC Quiz</title>
+    <title>Quiz Platform — Live Multiplayer Quizzes in Your Browser</title>
     <meta
       name="description"
-      content="Host or join live interactive quizzes in your browser with a 6-character room code or share link. No accounts required."
+      content="Create and host live multiplayer quizzes, or join with a six-character room code. Play Classic or Race to Finish quizzes with teams, no account required."
     />
-    <meta property="og:title" content="Quiz Platform — Join Live Quiz" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Quiz Platform" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://omkar-pawar-dev.github.io/quiz-platform/" />
+    <meta property="og:title" content="Quiz Platform — Live Multiplayer Quizzes" />
     <meta
       property="og:description"
-      content="Host or join a live browser quiz with a 6-character room code or invite link."
+      content="Host or join live browser quizzes with room codes, scoring presets, race mode, and team play."
     />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://omkar-pawar-dev.github.io/quiz-platform/social-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Quiz Platform — Live Multiplayer Quizzes" />
+    <meta
+      name="twitter:description"
+      content="Host or join live browser quizzes with room codes, scoring presets, race mode, and team play."
+    />
+    <meta name="twitter:image" content="https://omkar-pawar-dev.github.io/quiz-platform/social-preview.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://omkar-pawar-dev.github.io/quiz-platform/#website",
+            "url": "https://omkar-pawar-dev.github.io/quiz-platform/",
+            "name": "Quiz Platform",
+            "description": "Live multiplayer quizzes for classrooms, workshops, and quiz nights.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://omkar-pawar-dev.github.io/quiz-platform/#application",
+            "name": "Quiz Platform",
+            "url": "https://omkar-pawar-dev.github.io/quiz-platform/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires a modern web browser",
+            "description": "Browser-based live quiz hosting and joining with WebRTC, scoring profiles, Classic and Race to Finish modes, and team play.",
+            "isAccessibleForFree": true
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
