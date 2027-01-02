@@ -82,7 +82,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Security Policy & Wiki | Added `SECURITY.md` (Private Vulnerability Reporting only) on `chore/security-policy`; pushed 6 starter Wiki pages to `quiz-platform.wiki.git` (`3d82551`) | pushed to `origin/dev` | `f2f7e3f` |
 | Version Structure (V1) | Set V1 (`1.0.0`) across all 4 manifests, added `scripts/bump-version.mjs` (`version:bump`), exposed version in footer & `GET /health`, added `CHANGELOG.md` and release docs (`chore/version-v1`) | passed locally (not yet pushed) | pending |
 | Fix: Security Alerts | Resolved CodeQL #1 (`js/polynomial-redos` in `signaling-server/server.ts`) and all 21 Dependabot alerts (`ws ^8.23.4`, `vite ^6.4.6`, `esbuild >=0.25.0`) (`fix/security-alerts`) | pushed to `origin/dev` | `081f1fc` |
-| Starter Contributions | Added **Starter Contribution Ideas** section (Good First Issues + Intermediate Ideas) to `CONTRIBUTING.md` (`docs/starter-contributions`) | merged locally (not yet pushed to `origin/dev`) | pending |
+| Starter Contributions | Added **Starter Contribution Ideas** section (Good First Issues + Intermediate Ideas) to `CONTRIBUTING.md` (`docs/starter-contributions`) | merged locally (not yet pushed to `origin/dev`) | `99a4000` |
+| Roadmap | Added public `ROADMAP.md` (`1.0.x` → `1.1.0` → `1.2.0` → `2.0.0`, non-goals, contribution flow) (`docs/roadmap`) | merged locally (not yet pushed to `origin/dev`) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
