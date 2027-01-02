@@ -10,3 +10,5 @@ signaling-server/dist/
 coverage/
 .DS_Store
 Thumbs.db
+.deslop/
+.taste-skill
