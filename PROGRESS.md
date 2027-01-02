@@ -78,7 +78,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Contributing & PR Guards | Added `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/CODEOWNERS`, issue/PR templates, and least-privilege CI permissions (`chore/contributing-and-pr-guards`) | pushed to `origin/dev` | `df78dd5` |
 | GitHub Rulesets | Added importable branch ruleset JSONs for `dev` and `master` (`chore/github-rulesets`); removed from repo after importing | pushed to `origin/dev` (files removed in cleanup below) | `7f9c96d` |
 | Working Tree Cleanup | Removed `.github/rulesets/*.json`, added `.deslop/` & `.taste-skill` to `.gitignore`, synced local `master` to `origin/master` (`c726d92`), updated `PROGRESS.md` (`chore/cleanup-rulesets-and-progress`) | pushed to `origin/dev` | `9f5cc25` |
-| Fix: Guide Links | Fixed 10 broken `../../../` links (Home, brand, Host, favicon, CSV template, breadcrumb, footer) to `../../` in `client/public/guides/how-to-host-a-quiz/index.html` (`fix/guide-relative-links`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
+| Fix: Guide Links | Fixed 10 broken `../../../` links (Home, brand, Host, favicon, CSV template, breadcrumb, footer) to `../../` in `client/public/guides/how-to-host-a-quiz/index.html` (`fix/guide-relative-links`) | pushed to `origin/dev` | `be4a957` |
+| Security Policy & Wiki | Added `SECURITY.md` (Private Vulnerability Reporting only) on `chore/security-policy`; prepared 6 starter Wiki pages in scratch clone of `quiz-platform.wiki.git` | merged locally (not yet pushed) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
