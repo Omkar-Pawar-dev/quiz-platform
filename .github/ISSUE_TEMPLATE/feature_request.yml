@@ -1,0 +1,32 @@
+name: Feature Request
+description: Suggest an improvement or new feature for Quiz Platform.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or idea
+      description: What problem does this solve, or what would you like to add?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this working.
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Host Studio / Editor
+        - Game Modes / Scoring
+        - Player Experience
+        - Networking / Scale
+        - Docs / DX
+        - Other
+    validations:
+      required: false
