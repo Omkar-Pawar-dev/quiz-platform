@@ -87,6 +87,24 @@ To prepare a new release (maintainer flow):
 
 Use the GitHub Issue templates for [bug reports](.github/ISSUE_TEMPLATE/bug_report.yml) and [feature requests](.github/ISSUE_TEMPLATE/feature_request.yml).
 
+## Starter Contribution Ideas
+
+Looking for a first PR? Here are well-scoped, real ideas across docs, UX, testing, and code:
+
+### Good First Issues (Small & Focused)
+- **Keyboard shortcuts & accessibility polish:** Add `aria-live` announcements for timer milestones and answer-lock status in `client/src/ui/player/PlayerStage.tsx`, and verify full keyboard navigation in `QuestionEditor`.
+- **Empty states & copy clarity:** Add helpful starter tips when **History** has no saved sessions (`client/src/ui/host/HistoryView.tsx`) or when a filtered report matches zero contestants (`client/src/ui/shared/ReportView.tsx`).
+- **CSV template examples:** Add one clear example row for each of the 6 question types in `client/public/question-bank.template.csv` (and matching parser test in `shared/csvBank.test.ts`).
+- **Mode & scoring unit tests:** Add edge-case tests for `INCREASING_STEP` / `INCREASING_LIMIT` multipliers in `shared/scoring.test.ts` and `ModeEditor` Race preset validation in `client/src/ui/host/editors.test.tsx`.
+
+### Intermediate Ideas
+- **Chunked `TEAM_SYNC` for 400+ distinct teams:** Split large `TEAM_SYNC` payloads into bounded chunks (or incremental deltas) in `shared/protocol.ts` and `client/src/engine/hostGameEngine.ts` so even 500 solo teams with max-length 24-character names stay safely under the 32 KB DataChannel limit.
+- **Upgrade dev/test dependencies:** Upgrade `vitest` (`4.x`) and `jsdom` (`29.x`) on a dedicated branch off `dev` and verify all test suites pass to clear the remaining dev-only `npm audit` warnings.
+- **Search & sort in History:** Add simple quiz-title search and mode filtering (`Classic` / `Race` / `Teams`) to `client/src/ui/host/HistoryView.tsx`.
+- **Player-facing Race summary:** Show a clean post-race breakdown of total finish time and accuracy ratio on `PlayerStage.tsx` when `phase === "PODIUM"`.
+
+> Comment on (or open) an issue before starting a larger change so we can confirm scope and avoid duplicated work.
+
 ## Code of Conduct
 
 Please follow our [Code of Conduct](CODE_OF_CONDUCT.md) when participating in this project.
