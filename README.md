@@ -1,6 +1,6 @@
 <div align="center">
 
-# Quiz Platform
+# <img src=".github/assets/readme-header.png" alt="Quiz Platform — Live multiplayer quizzes, built for the browser" width="100%" />
 
 **Live multiplayer quizzes, built for the browser.**
 
