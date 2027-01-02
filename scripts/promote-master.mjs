@@ -115,11 +115,37 @@ for (const artifact of PRODUCTION_ARTIFACTS_TO_REMOVE) {
 const sourceFiles = collectFiles(SOURCE_DIR);
 const targetFiles = collectFiles(TARGET_DIR);
 
+const BINARY_EXTENSIONS = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".gif",
+  ".ico",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+]);
+
+function isBinaryFile(relPosix) {
+  return BINARY_EXTENSIONS.has(path.extname(relPosix).toLowerCase());
+}
+
 // Copy/update production files from source -> target
 let copied = 0;
 for (const [relPosix, srcFull] of sourceFiles.entries()) {
   const destFull = path.join(TARGET_DIR, ...relPosix.split("/"));
   fs.mkdirSync(path.dirname(destFull), { recursive: true });
+  if (isBinaryFile(relPosix)) {
+    const srcBuf = fs.readFileSync(srcFull);
+    const existingBuf = fs.existsSync(destFull) ? fs.readFileSync(destFull) : null;
+    if (!existingBuf || !srcBuf.equals(existingBuf)) {
+      fs.writeFileSync(destFull, srcBuf);
+      copied += 1;
+    }
+    continue;
+  }
   const raw = fs.readFileSync(srcFull, "utf8");
   const next = transformFileContent(relPosix, raw);
   const existing = fs.existsSync(destFull) ? fs.readFileSync(destFull, "utf8") : null;
