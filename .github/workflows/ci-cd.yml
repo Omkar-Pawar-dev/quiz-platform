@@ -13,11 +13,9 @@ on:
       - main
   workflow_dispatch:
 
+# Least-privilege default; write permissions are granted only to non-PR jobs below.
 permissions:
-  actions: write
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: ci-cd-${{ github.ref }}
@@ -69,10 +67,15 @@ jobs:
         with:
           path: client/dist
 
+  # Runs ONLY after a push to dev (e.g., an approved PR merged into dev via branch protection).
+  # Never runs on pull_request events.
   promote-to-master:
     name: Promote Clean Production Files to master
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     needs: ci
+    permissions:
+      actions: write
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout dev
@@ -128,6 +131,9 @@ jobs:
     name: Deploy Client (GitHub Pages)
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
     needs: ci
+    permissions:
+      pages: write
+      id-token: write
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
@@ -180,6 +186,8 @@ jobs:
     name: Post-Deploy Smoke Test
     if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && needs.deploy-pages.result == 'success' && needs.deploy-render.result == 'success'
     needs: [deploy-pages, deploy-render]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
