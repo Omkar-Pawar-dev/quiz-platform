@@ -58,6 +58,31 @@ npm run build
 - All PRs require **CI passing (`Typecheck, Test & Build`)** and **maintainer approval** before merging.
 - Once a PR is approved and merged into `dev`, the automated promotion & deployment workflow runs automatically.
 
+## Versioning & Releases
+
+Quiz Platform follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`) starting at **`1.0.0`**:
+
+- **Patch (`1.0.x`)**: bug fixes, copy/style fixes, small hardening updates.
+- **Minor (`1.x.0`)**: backward-compatible features, new modes/presets, or UX enhancements.
+- **Major (`x.0.0`)**: breaking changes to the wire protocol, IndexedDB schema, or core workflows.
+
+To prepare a new release (maintainer flow):
+
+1. On a branch off `dev`, run the lockstep version bumper:
+   ```bash
+   npm run version:bump -- 1.0.1
+   ```
+   This updates `package.json`, `shared/package.json`, `signaling-server/package.json`, and `client/package.json` together. (Wire-format `SCHEMA_VERSION` in `shared/types.ts` is tracked separately from the app release version.)
+2. Move release notes from `[Unreleased]` into a dated `## [1.0.1]` section in [`CHANGELOG.md`](CHANGELOG.md).
+3. Verify `npm run typecheck`, `npm test`, and `npm run build`.
+4. Merge into `dev` and wait for CI/CD to promote the clean release to `master`.
+5. Tag the **promoted `master` commit** (not `dev`):
+   ```bash
+   git fetch origin master
+   git tag -a v1.0.1 origin/master -m "Release v1.0.1"
+   git push origin v1.0.1
+   ```
+
 ## Reporting Bugs & Suggesting Features
 
 Use the GitHub Issue templates for [bug reports](.github/ISSUE_TEMPLATE/bug_report.yml) and [feature requests](.github/ISSUE_TEMPLATE/feature_request.yml).
