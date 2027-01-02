@@ -45,6 +45,8 @@ describe("signaling-server", () => {
     expect(healthRes.status).toBe(200);
     expect(healthRes.headers.get("x-content-type-options")).toBe("nosniff");
     expect(healthRes.headers.get("referrer-policy")).toBe("no-referrer");
+    const healthJson = (await healthRes.json()) as { ok: boolean; version: string; rooms: number };
+    expect(healthJson).toEqual({ ok: true, version: "1.0.0", rooms: 0 });
 
     const iceRes = await fetch(`http://127.0.0.1:${port}/api/ice-servers`, {
       headers: { Origin: "http://localhost:5173" },

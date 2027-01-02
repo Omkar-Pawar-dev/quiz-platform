@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
@@ -95,6 +95,25 @@ function sendWs(ws: WebSocket, msg: SignalingMessage): void {
   }
 }
 
+function loadAppVersion(): string {
+  for (const rel of ["./package.json", "../package.json"]) {
+    const candidate = new URL(rel, import.meta.url);
+    if (existsSync(candidate)) {
+      try {
+        const parsed = JSON.parse(readFileSync(candidate, "utf8")) as { version?: string };
+        if (typeof parsed.version === "string" && parsed.version.trim().length > 0) {
+          return parsed.version.trim();
+        }
+      } catch {
+        // Fall through to next candidate or env fallback
+      }
+    }
+  }
+  return process.env.npm_package_version ?? "1.0.0";
+}
+
+const APP_VERSION = loadAppVersion();
+
 function sendError(ws: WebSocket, code: SignalingErrorCode, message: string): void {
   sendWs(ws, { type: "ROOM_ERROR", code, message });
 }
@@ -157,7 +176,7 @@ export function createSignalingServer(options: SignalingServerOptions = {}) {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
       });
-      res.end(JSON.stringify({ ok: true, rooms: roomStore.size }));
+      res.end(JSON.stringify({ ok: true, version: APP_VERSION, rooms: roomStore.size }));
       return;
     }
 

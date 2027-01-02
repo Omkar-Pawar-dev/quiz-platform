@@ -79,6 +79,7 @@ flowchart TD
   - **`Network ▾` popover button** (`aria-expanded`) → toggles floating menu containing:
     - **`Force TURN relay` checkbox** → updates React `forceRelay` state passed to BOTH `HostStage` and `PlayerStage` (`iceTransportPolicy: "relay"` vs `"all"`). Session-only (resets on reload).
     - *Files:* `client/src/App.tsx`, `client/src/network/signalingClient.ts` (`buildRtcConfiguration`), `client/src/network/hostPeerManager.ts`, `client/src/network/playerPeerClient.ts`.
+  - **Version label (`v{VITE_APP_VERSION}`)** → subtle read-only release version injected from root `package.json` by `client/vite.config.ts` (currently `v1.0.0`).
 
 ---
 
