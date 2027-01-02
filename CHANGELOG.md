@@ -17,7 +17,7 @@ Initial **V1** release of Quiz Platform — a zero-account, peer-to-peer live qu
   - **Race to Finish** (self-paced mode with a total-quiz timer, live host progress rankings, URL-only image guard, and end-of-race finish-time scoring).
   - **Solo & Team Mode** (orthogonal lobby modifier supporting team create/join, team-average scoring across total team members, `maxTeamSize`, `allowSolo`, and `Play Again` roster retention).
 - **Question Types & CSV Tools**
-  - 6 question types: Multiple Choice, True/False, Multi-Select, Short Answer, Ordering, and Image-Based.
+  - 6 question types: Multiple Choice, Image-Based, True/False, Fill in the Blank, Ordering, and Numeric.
   - CSV import/export with validation, downloadable template, and optional URL/upload images.
 - **Scoring & Mode Presets**
   - Reusable Scoring Profiles with Base Points, Speed Bonus Share slider, Multipliers, and 3 Fastest-Finger-First modes.
