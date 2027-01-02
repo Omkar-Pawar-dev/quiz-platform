@@ -81,6 +81,7 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | Fix: Guide Links | Fixed 10 broken `../../../` links (Home, brand, Host, favicon, CSV template, breadcrumb, footer) to `../../` in `client/public/guides/how-to-host-a-quiz/index.html` (`fix/guide-relative-links`) | pushed to `origin/dev` | `be4a957` |
 | Security Policy & Wiki | Added `SECURITY.md` (Private Vulnerability Reporting only) on `chore/security-policy`; pushed 6 starter Wiki pages to `quiz-platform.wiki.git` (`3d82551`) | pushed to `origin/dev` | `f2f7e3f` |
 | Version Structure (V1) | Set V1 (`1.0.0`) across all 4 manifests, added `scripts/bump-version.mjs` (`version:bump`), exposed version in footer & `GET /health`, added `CHANGELOG.md` and release docs (`chore/version-v1`) | passed locally (not yet pushed) | pending |
+| Fix: Security Alerts | Resolved CodeQL #1 (`js/polynomial-redos` in `signaling-server/server.ts`) and all 21 Dependabot alerts (`ws ^8.23.4`, `vite ^6.4.6`, `esbuild >=0.25.0`) (`fix/security-alerts`) | passed & merged locally (not yet pushed to `origin/dev`) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 

@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@quiz-platform/shared": "*",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/ws": "^8.5.13"
