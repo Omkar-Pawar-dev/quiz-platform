@@ -79,7 +79,8 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
 | GitHub Rulesets | Added importable branch ruleset JSONs for `dev` and `master` (`chore/github-rulesets`); removed from repo after importing | pushed to `origin/dev` (files removed in cleanup below) | `7f9c96d` |
 | Working Tree Cleanup | Removed `.github/rulesets/*.json`, added `.deslop/` & `.taste-skill` to `.gitignore`, synced local `master` to `origin/master` (`c726d92`), updated `PROGRESS.md` (`chore/cleanup-rulesets-and-progress`) | pushed to `origin/dev` | `9f5cc25` |
 | Fix: Guide Links | Fixed 10 broken `../../../` links (Home, brand, Host, favicon, CSV template, breadcrumb, footer) to `../../` in `client/public/guides/how-to-host-a-quiz/index.html` (`fix/guide-relative-links`) | pushed to `origin/dev` | `be4a957` |
-| Security Policy & Wiki | Added `SECURITY.md` (Private Vulnerability Reporting only) on `chore/security-policy`; prepared 6 starter Wiki pages in scratch clone of `quiz-platform.wiki.git` | merged locally (not yet pushed) | pending |
+| Security Policy & Wiki | Added `SECURITY.md` (Private Vulnerability Reporting only) on `chore/security-policy`; pushed 6 starter Wiki pages to `quiz-platform.wiki.git` (`3d82551`) | pushed to `origin/dev` | `f2f7e3f` |
+| Version Structure (V1) | Set V1 (`1.0.0`) across all 4 manifests, added `scripts/bump-version.mjs` (`version:bump`), exposed version in footer & `GET /health`, added `CHANGELOG.md` and release docs (`chore/version-v1`) | passed locally (not yet pushed) | pending |
 
 > **Push Policy:** When pushing completed steps to `origin/dev`, push **one step at a time** (rather than batching multiple steps) so any CI/deploy failure is immediately attributable to a single step.
 
@@ -417,6 +418,12 @@ Tracks each build step from `SPEC.md` (Steps 0.1–5.5) and `.cursor/plans/quiz_
     - **Classic (500 players, 120 KB PNG):** `500 / 500` answered, 0 lost ACKs, join `p50=21.7 ms` / `p95=34.9 ms`, ACK `p50=87.5 ms` / `p95=96.3 ms`, elapsed `2.52s`, `rss=240.2 MB`, `heapUsed=106.0 MB`.
     - **Race + Teams (500 players, 500 teams, 1,500 answers):** `500 / 500` teams created, slim `TEAM_SYNC` max payload **`28,514 B`** (limit `32,768 B`, 500 debounced frames), in-race snapshot writes **`1`** (vs `1,500` unthrottled), ACK `p50=53.0 ms` / `p95=62.5 ms`, elapsed `1.93s`, `rss=400.9 MB`, `heapUsed=229.8 MB`.
 - **Caveat / Future Evolution:** With **500 solo teams** using max-length 24-char team names, a single `TEAM_SYNC` frame could exceed `32 KB` (short names `T1..T500` measured `28,514 B`). Chunking `TEAM_SYNC` or sending incremental deltas is a good future hardening item if 400+ distinct teams are expected.
+
+### Version Structure (V1) (`chore/version-v1`, Passed Locally)
+- **Manifests & Helper:** Bumped `package.json`, `shared/package.json`, `signaling-server/package.json`, and `client/package.json` from `0.1.0` to `1.0.0`. Added `scripts/bump-version.mjs` and root script `"version:bump": "node scripts/bump-version.mjs"` to keep all 4 manifests in lockstep (`SCHEMA_VERSION` in `shared/types.ts` remains independent).
+- **Runtime Version Exposure:** Injected `VITE_APP_VERSION` from root `package.json` in `client/vite.config.ts` and displayed subtle `v{VITE_APP_VERSION}` in `.app-footer` (`client/src/App.tsx`). Added `version` field to `GET /health` JSON in `signaling-server/server.ts` (`{ ok: true, version, rooms }`) and asserted it in `signaling-server/server.test.ts`.
+- **Docs:** Added `CHANGELOG.md` (`[1.0.0] - 2027-01-02`, Keep a Changelog format), added **Versioning & Releases** section to `CONTRIBUTING.md`, and updated `USER_FLOWS.md`.
+- **Tagging Policy:** Do not tag `dev`; tag `v1.0.0` on the promoted `master` commit after `dev` promotes.
 
 ### Real-Browser WebRTC Swarm Harness (`feat/webrtc-swarm-harness`, Local Tool)
 - **Files:** `tests/load/webrtc-swarm.html`, `tests/load/serve-swarm.mjs` (local-only, never promoted to `master`).
