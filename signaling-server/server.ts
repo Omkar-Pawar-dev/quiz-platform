@@ -61,16 +61,24 @@ class SlidingWindowRateLimiter {
   }
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 export function parseCorsOrigins(raw?: string): string[] {
   const source = raw ?? process.env.CORS_ORIGIN ?? "http://localhost:5173";
   return source
     .split(",")
-    .map((o) => o.trim().replace(/\/+$/, ""))
+    .map((o) => stripTrailingSlashes(o.trim()))
     .filter((o) => o.length > 0 && o !== "*");
 }
 
 function normalizeOrigin(origin: string): string {
-  return origin.trim().replace(/\/+$/, "");
+  return stripTrailingSlashes(origin.trim());
 }
 
 function getClientIp(req: IncomingMessage): string {
